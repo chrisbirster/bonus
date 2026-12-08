@@ -224,8 +224,9 @@ test "camera follows smoothly and banks within limit" {
 
 test "camera projection aligns rider and collision world" {
     const a = project(0.5, 0, 0.3);
-    const b = project(0.5, 0, 0.3);
-    try std.testing.expectEqual(a.x, b.x);
+    try std.testing.expectApproxEqAbs(@as(f32, 462), a.x, 0.001);
+    try std.testing.expectApproxEqAbs(ground, a.y, 0.001);
+    try std.testing.expect(project(0.5, 0, 0.5).x == width * 0.5);
     try std.testing.expect(project(0.5, 40, 0.3).scale < 0.15);
     try std.testing.expect(project(0, -1, 0).y > ground);
 }

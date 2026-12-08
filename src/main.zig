@@ -32,14 +32,9 @@ export fn update(dt: f32, keys: u32) void {
 }
 
 export fn render() void {
-    rect(0, 0, game.width, game.height, 0xb4eeee);
-    triangle(15, 245, 195, 72, 405, 245, 0x92cacc);
-    triangle(240, 245, 335, 190, 410, 245, 0x92cacc);
-    triangle(365, 245, 475, 156, 565, 245, 0x92cacc);
-    triangle(570, 245, 720, 135, 800, 245, 0x92cacc);
-    rect(0, game.horizon, game.width, game.ground - game.horizon + 10, 0xf0f8fc);
-    triangle(0, 100, 0, 245, 420, 245, 0xf0f8fc);
-    triangle(800, 145, 800, 245, 465, 245, 0xf0f8fc);
+    world_begin(state.bank);
+    rect(-240, -240, 1280, 1030, 0xa7e6ed);
+    drawTerrain(state.camera_x);
 
     // Selection ordering avoids allocations: draw the farthest remaining object.
     var drawn: [game.object_count]bool = @splat(false);
