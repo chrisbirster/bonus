@@ -1,0 +1,33 @@
+{
+  "ride": {
+    "frames": [
+      "ride_left",
+      "ride_center",
+      "ride_right"
+    ],
+    "mode": "steering-selected"
+  },
+  "grab360": {
+    "frames": [
+      "grab_back",
+      "grab_side_right",
+      "grab_front",
+      "grab_side_left",
+      "grab_back"
+    ],
+    "frameDurationMs": 120,
+    "loop": false
+  },
+  "flip": {
+    "frames": [
+      "flip_overhead",
+      "flip_inverted",
+      "flip_diagonal",
+      "flip_board_base",
+      "flip_overhead"
+    ],
+    "frameDurationMs": 110,
+    "loop": false
+  },
+  "notes": "Pose order and durations are estimated; runtime jump timing is currently normalized to airtime."
+}

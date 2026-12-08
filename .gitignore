@@ -1,0 +1,7 @@
+zig-cache/
+.zig-cache/
+zig-out/
+web/game.wasm
+web/game.wasm.o
+web/assets/spritesheet.png
+.DS_Store
