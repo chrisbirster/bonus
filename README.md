@@ -4,20 +4,26 @@ A small nostalgic snowboarding game written in Zig, compiled to freestanding Web
 
 ## Run locally
 
-Install Zig **0.14.1** (the initial target toolchain) and optionally Bun. From the repository root:
+Install Zig **0.14.1** and Node.js 22+ with npm. From the repository root:
 
 ```sh
-zig build-exe src/main.zig -target wasm32-freestanding -O ReleaseSmall -fno-entry -rdynamic -femit-bin=web/game.wasm
-bunx serve web
+npm run dev
 ```
 
-Alternatively serve with `python3 -m http.server 6969 --directory web`. Open the URL printed by the server. Do not open index.html using file://. No bundler, npm install, Raylib, Emscripten, or backend required.
+Open http://localhost:6969. This builds the WASM module and starts the local development server. Re-run `npm run build` after editing Zig source. Refresh your browser to see changes. No Bun, bundler, Raylib, Emscripten, npm dependencies, or backend service required.
 
-Run native tests: `zig test src/game.zig`. Validate atlas and host JavaScript: `node --test tests/atlas.test.mjs` and `node --check web/host.js`.
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Build WASM and serve locally |
+| `npm run build` | Compile Zig to `web/game.wasm` |
+| `npm start` | Serve an existing build |
+| `npm test` | Run JavaScript checks and native Zig tests |
+| `npm run test:js` | Run JavaScript checks only |
+| `npm run test:zig` | Run native Zig tests only |
 
 ## Assets
 
-Place the **unchanged** master PNG at `web/assets/spritesheet.png`, or choose the local PNG using the on-page file picker. The atlas describes all 31 rectangles in the original 1024 x 1568 RGBA sheet; expected SHA-256 is recorded in its metadata. The binary is not included in this commit. The game uses deliberately simple placeholder shapes until the sheet is loaded. This repository is public: the footage-derived graphics are not assumed to be licensed for redistribution; confirm rights before committing or publishing them.
+Place the **unchanged** master PNG at `web/assets/spritesheet.png`, or choose the local PNG using the on-page file picker. The atlas describes all 31 rectangles in the original 1024 x 1568 RGBA sheet; expected SHA-256 is recorded in its metadata. The unchanged master PNG is now tracked in the repository. The game uses deliberately simple placeholder shapes until the sheet is loaded. This repository is public: the footage-derived graphics are not assumed to be licensed for redistribution; confirm rights before redistributing or publishing them further.
 
 ## Controls
 
@@ -31,6 +37,8 @@ Left/right or A/D steer; approach ramps to automatically launch a horizontal 360
 - `web/index.html`: HTML shell.
 - `web/assets/atlas.json`: 31 frame IDs and rectangles.
 - `web/assets/animations.json`: source-derived pose order; timing estimates.
+- `scripts/serve.mjs`: dependency-free local HTTP server with WASM MIME support.
+- `package.json`: npm build, start, dev and test commands.
 - `tests/atlas.test.mjs`: atlas dimensions, overlap and animation references.
 
 ## Roadmap

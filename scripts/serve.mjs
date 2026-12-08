@@ -1,0 +1,45 @@
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+
+const root = new URL("../web/", import.meta.url);
+const files = new Map([
+  ["/", ["index.html", "text/html; charset=utf-8"]],
+  ["/index.html", ["index.html", "text/html; charset=utf-8"]],
+  ["/host.js", ["host.js", "text/javascript; charset=utf-8"]],
+  ["/game.wasm", ["game.wasm", "application/wasm"]],
+  ["/assets/atlas.json", ["assets/atlas.json", "application/json"]],
+  ["/assets/animations.json", ["assets/animations.json", "application/json"]],
+  ["/assets/spritesheet.png", ["assets/spritesheet.png", "image/png"]],
+]);
+
+const server = createServer(async (req, res) => {
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    res.writeHead(405, { Allow: "GET, HEAD" }).end();
+    return;
+  }
+  const path = (req.url ?? "/").split("?")[0];
+  const entry = files.get(path);
+  if (!entry) {
+    res.writeHead(404).end("Not found");
+    return;
+  }
+  try {
+    const [name, type] = entry;
+    const data = await readFile(new URL(name, root));
+    res.writeHead(200, {
+      "Content-Type": type,
+      "Content-Length": data.length,
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    });
+    res.end(req.method === "HEAD" ? undefined : data);
+  } catch (error) {
+    const missing = error.code === "ENOENT";
+    res.writeHead(missing ? 404 : 500).end(missing ? "File not found; run npm run build if needed" : "Internal server error");
+  }
+});
+
+const port = Number(process.env.PORT ?? 6969);
+server.listen(port, "127.0.0.1", () => {
+  console.log("Bonus: http://localhost:" + server.address().port);
+});
