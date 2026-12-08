@@ -1,6 +1,6 @@
 {
   "meta": {
-    "image": "spritesheet-v2.png",
+    "image": "spritesheet.png",
     "size": {
       "w": 1024,
       "h": 898
@@ -308,12 +308,8 @@
       "anchor": {
         "x": 0.5,
         "y": 1
-<<<<<<< HEAD
-      }
-=======
       },
       "source": "prior master"
->>>>>>> 70603e2 (new assets)
     }
   }
 }
