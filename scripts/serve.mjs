@@ -7,8 +7,6 @@ const files = new Map([
   ["/index.html", ["index.html", "text/html; charset=utf-8"]],
   ["/host.js", ["host.js", "text/javascript; charset=utf-8"]],
   ["/game.wasm", ["game.wasm", "application/wasm"]],
-  ["/assets/atlas-v2.json", ["assets/atlas-v2.json", "application/json"]],
-  ["/assets/spritesheet-v2.png", ["assets/spritesheet-v2.png", "image/png"]],
   ["/assets/atlas.json", ["assets/atlas.json", "application/json"]],
   ["/assets/animations.json", ["assets/animations.json", "application/json"]],
   ["/assets/spritesheet.png", ["assets/spritesheet.png", "image/png"]],

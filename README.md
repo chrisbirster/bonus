@@ -23,7 +23,7 @@ Open http://localhost:6969. This builds the WASM module and starts the local dev
 
 ## Assets
 
-The original PNG remains unchanged at `web/assets/spritesheet.png`. Upload the text-free V2 PNG at `web/assets/spritesheet-v2.png` (or select it using the file picker). The browser prefers V2 and falls back to the original sheet; both atlases expose only 19 non-text graphics. V2 includes re-extracted trees, ice-covered rock, stump and ramp from the second recording. HUD labels are generated via Canvas text. The repository is public; verify rights to redistribute footage-derived graphics.
+The canonical assets are `web/assets/spritesheet.png` and `web/assets/atlas.json`. The sheet contains 19 non-text graphics, including scenery re-extracted from the second recording. No additional versioned asset files are needed. HUD labels are generated via Canvas text. The repository is public; verify rights to redistribute footage-derived graphics.
 
 ## Controls
 
@@ -36,7 +36,6 @@ Left/right or A/D steer. Space jumps; ramps automatically launch a longer horizo
 - `web/host.js`: browser input, requestAnimationFrame, Canvas drawing, asset loading.
 - `web/index.html`: HTML shell.
 - `web/assets/atlas.json`: 19 non-text frame IDs and rectangles.
-- `web/assets/atlas-v2.json`: matching V2 rectangles and scenery source timestamps.
 - `web/assets/animations.json`: source-derived pose order; timing estimates.
 - `scripts/serve.mjs`: dependency-free local HTTP server with WASM MIME support.
 - `package.json`: npm build, start, dev and test commands.

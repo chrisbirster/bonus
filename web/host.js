@@ -90,44 +90,31 @@ async function loadImage(url, expectedSize) {
 }
 
 async function start() {
-  async function readAtlas(name) {
-    const response = await fetch("./assets/" + name);
-    if (!response.ok) throw new Error("Atlas could not be loaded");
-    return response.json();
-  }
-  const original = await readAtlas("atlas.json");
-  const improved = await readAtlas("atlas-v2.json");
-  const atlases = [improved, original];
-  function useAtlas(atlas, png) {
+  const responseAtlas = await fetch("./assets/atlas.json");
+  if (!responseAtlas.ok) throw new Error("Atlas could not be loaded");
+  const atlas = await responseAtlas.json();
+  function useAtlas(png) {
     frames = Object.values(atlas.frames).sort((a,b) => a.id - b.id);
     image = png;
-    status.textContent = atlas === improved ? "V2 sprites loaded" : "Original sprites loaded";
+    status.textContent = "Sprites loaded";
   }
-  for (const atlas of atlases) {
-    try {
-      useAtlas(atlas, await loadImage("./assets/" + atlas.meta.image, atlas.meta.size));
-      break;
-    } catch {}
+  try {
+    useAtlas(await loadImage("./assets/" + atlas.meta.image, atlas.meta.size));
+  } catch {
+    status.textContent = "Placeholder graphics — choose spritesheet.png";
   }
-  if (!image) status.textContent = "Placeholder graphics — choose master or V2 PNG";
   assetInput.addEventListener("change", async () => {
     const file = assetInput.files?.[0];
     if (!file) return;
     const url = URL.createObjectURL(file);
     try {
       const bytes = await file.arrayBuffer();
-      let chosen;
       if (globalThis.crypto?.subtle) {
         const digest = await crypto.subtle.digest("SHA-256", bytes);
         const hex = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,"0")).join("");
-        chosen = atlases.find(a => a.meta.sha256 === hex);
-        if (!chosen) throw new Error("PNG does not match either atlas SHA-256");
-      } else {
-        const probe = new Image(); probe.src = url; await probe.decode();
-        chosen = atlases.find(a => a.meta.size.w === probe.naturalWidth && a.meta.size.h === probe.naturalHeight);
-        if (!chosen) throw new Error("PNG does not match either atlas dimensions");
+        if (hex !== atlas.meta.sha256) throw new Error("PNG does not match atlas SHA-256");
       }
-      useAtlas(chosen, await loadImage(url, chosen.meta.size));
+      useAtlas(await loadImage(url, atlas.meta.size));
     } catch (error) { status.textContent = String(error); }
     finally { URL.revokeObjectURL(url); }
   });
