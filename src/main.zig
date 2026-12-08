@@ -4,7 +4,7 @@ const game = @import("game.zig");
 extern "env" fn rect(x: f32, y: f32, w: f32, h: f32, rgb: u32) void;
 extern "env" fn triangle(ax: f32, ay: f32, bx: f32, by: f32, cx: f32, cy: f32, rgb: u32) void;
 extern "env" fn sprite(id: u32, x: f32, y: f32, scale: f32) void;
-extern "env" fn hud(score: u32, level: u32, crashed: u32) void;
+extern "env" fn hud(score: u32, level: u32, crashed: u32, paused: u32) void;
 
 var state: game.Game = .{};
 
@@ -12,7 +12,7 @@ const Sprite = enum(u32) {
     ride_right = 0, ride_center = 1, ride_left = 2,
     ride_hard_right = 3, grab_back = 4, grab_front = 5,
     grab_side_left = 6, grab_side_right = 7,
-    tree_small = 13, ice_mound = 14, stump = 15, ramp = 16, shadow = 17,
+    tree_large = 12, tree_small = 13, ice_mound = 14, stump = 15, ramp = 16, shadow = 17,
 };
 
 fn draw(id: Sprite, x: f32, y: f32, scale: f32) void {
@@ -51,7 +51,7 @@ export fn render() void {
         if (o.z < 0 or o.z > game.max_depth) continue;
         const p = game.project(o.x, o.z, state.x);
         switch (o.kind) {
-            .tree => draw(.tree_small, p.x, p.y, p.scale * 1.5),
+            .tree => draw(.tree_large, p.x, p.y, p.scale * 1.5),
             .ice => draw(.ice_mound, p.x, p.y, p.scale * 0.45),
             .stump => draw(.stump, p.x, p.y, p.scale * 0.85),
             .ramp => draw(.ramp, p.x, p.y, p.scale * 1.1),
@@ -61,8 +61,8 @@ export fn render() void {
     const player = game.project(state.x, 0, state.x);
     draw(.shadow, player.x, player.y - 8, 0.5);
     const y = player.y - state.jumpHeight();
-    if (state.air > 0) {
-        const progress = 1 - state.air / 0.85;
+    if (state.air > 0 and state.ramp_trick) {
+        const progress = 1 - state.air / state.airtime;
         const id: Sprite = if (progress < 0.18) .grab_back else if (progress < 0.38) .grab_side_right else if (progress < 0.62) .grab_front else if (progress < 0.82) .grab_side_left else .grab_back;
         draw(id, player.x, y, 0.62);
     } else {
@@ -70,5 +70,6 @@ export fn render() void {
         draw(id, player.x, y, 0.55);
     }
     rect(0, 500, game.width, 50, 0x0564ac);
-    hud(state.score, 1, @intFromBool(state.crashed));
+    const level: u32 = if (state.score < 30000) 1 else if (state.score < 70000) 2 else if (state.score < 120000) 3 else if (state.score < 170000) 4 else if (state.score < 220000) 5 else 6;
+    hud(state.score, level, @intFromBool(state.crashed), @intFromBool(state.paused));
 }

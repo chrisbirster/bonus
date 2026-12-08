@@ -8,6 +8,11 @@ pub const max_depth: f32 = 30;
 pub const left: u32 = 1;
 pub const right: u32 = 2;
 pub const restart: u32 = 4;
+pub const jump: u32 = 8;
+pub const pause: u32 = 16;
+pub const downhill_speed: f32 = 18;
+pub const ramp_air: f32 = 0.85;
+pub const jump_air: f32 = 0.55;
 
 pub const Kind = enum { tree, ice, stump, ramp };
 pub const Object = struct { kind: Kind, x: f32, z: f32 };
@@ -26,6 +31,9 @@ pub const Game = struct {
     x: f32 = 0,
     steer: f32 = 0,
     air: f32 = 0,
+    airtime: f32 = jump_air,
+    ramp_trick: bool = false,
+    paused: bool = false,
     score: u32 = 0,
     distance: f32 = 0,
     crashed: bool = false,
@@ -45,23 +53,31 @@ pub const Game = struct {
             self.* = .{};
             return;
         }
-        if (self.crashed) return;
+        if (keys & pause != 0 and !self.crashed) self.paused = !self.paused;
+        if (self.crashed or self.paused) return;
+        if (keys & jump != 0 and self.air == 0) {
+            self.air = jump_air;
+            self.airtime = jump_air;
+            self.ramp_trick = false;
+        }
         const dt = std.math.clamp(dt_raw, 0, 0.05);
         const target: f32 = if (keys & left != 0 and keys & right == 0) -1 else if (keys & right != 0 and keys & left == 0) 1 else 0;
         self.steer += (target - self.steer) * @min(dt * 10, 1);
-        self.x = std.math.clamp(self.x + self.steer * dt * 0.9, -1, 1);
+        self.x = std.math.clamp(self.x + self.steer * dt * 1.45, -1, 1);
         if (self.air > 0) {
             self.air = @max(0, self.air - dt);
-            if (self.air == 0) self.score += 1500;
+            if (self.air == 0 and self.ramp_trick) self.score += 1500;
         }
-        const speed: f32 = 7.5;
+        const speed: f32 = downhill_speed;
         self.distance += speed * dt;
         for (&self.objects) |*object| {
             const previous = object.z;
             object.z -= speed * dt;
             if (previous > 0 and object.z <= 0 and @abs(object.x - self.x) < 0.19 and self.air == 0) {
                 if (object.kind == .ramp) {
-                    self.air = 0.85;
+                    self.air = ramp_air;
+                    self.airtime = ramp_air;
+                    self.ramp_trick = true;
                 } else {
                     self.crashed = true;
                 }
@@ -72,8 +88,8 @@ pub const Game = struct {
 
     pub fn jumpHeight(self: Game) f32 {
         if (self.air <= 0) return 0;
-        const progress = 1 - self.air / 0.85;
-        return 4 * progress * (1 - progress) * 105;
+        const progress = 1 - self.air / self.airtime;
+        return 4 * progress * (1 - progress) * (if (self.ramp_trick) @as(f32, 120) else @as(f32, 70));
     }
 };
 
@@ -109,4 +125,27 @@ test "steering stays on slope" {
         g.crashed = false;
     }
     try std.testing.expect(g.x <= 1 and g.x > 0);
+}
+
+test "space jumps and pause freezes simulation" {
+    var g: Game = .{};
+    g.update(0.02, jump);
+    try std.testing.expect(g.air > 0 and !g.ramp_trick);
+    const air = g.air;
+    const distance = g.distance;
+    g.update(0.05, pause);
+    try std.testing.expect(g.paused);
+    g.update(0.05, right);
+    try std.testing.expectEqual(air, g.air);
+    try std.testing.expectEqual(distance, g.distance);
+    g.update(0.05, pause);
+    try std.testing.expect(!g.paused and g.distance > distance);
+}
+test "speed is increased and a jump cannot restart midair" {
+    var g: Game = .{};
+    g.update(0.05, jump);
+    const air = g.air;
+    g.update(0.05, jump);
+    try std.testing.expect(g.air < air);
+    try std.testing.expectApproxEqAbs(@as(f32, 1.8), g.distance, 0.0001);
 }
