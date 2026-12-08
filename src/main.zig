@@ -9,6 +9,8 @@ extern "env" fn path_point(x: f32, y: f32) void;
 extern "env" fn path_fill(rgb: u32) void;
 extern "env" fn sprite(id: u32, x: f32, y: f32, scale: f32) void;
 extern "env" fn hud(score: u32, level: u32, crashed: u32, paused: u32) void;
+extern "env" fn trick_text(spins: u32, flips: u32, grabs: u32, multiplier: u32, points: u32, ramp: u32) void;
+extern "env" fn rider_sprite(id: u32, x: f32, y: f32, scale: f32, lean: f32, airborne: u32) void;
 
 var state: game.Game = .{};
 
@@ -16,6 +18,7 @@ const Sprite = enum(u32) {
     ride_right = 0, ride_center = 1, ride_left = 2,
     ride_hard_right = 3, grab_back = 4, grab_front = 5,
     grab_side_left = 6, grab_side_right = 7,
+    flip_overhead = 8, flip_inverted = 9, flip_diagonal = 10, flip_board_base = 11,
     tree_large = 12, tree_small = 13, ice_mound = 14, stump = 15, ramp = 16, shadow = 17,
 };
 
@@ -59,20 +62,21 @@ export fn render() void {
     }
 
     const player = game.project(state.x, 0, state.camera_x);
-    draw(.shadow, player.x, player.y - 8, 0.5);
-    const y = player.y - state.jumpHeight();
-    if (state.air > 0 and state.ramp_trick) {
-        const progress = 1 - state.air / state.airtime;
-        const id: Sprite = if (progress < 0.18) .grab_back else if (progress < 0.38) .grab_side_right else if (progress < 0.62) .grab_front else if (progress < 0.82) .grab_side_left else .grab_back;
-        draw(id, player.x, y, 0.62);
-    } else {
-        const id: Sprite = if (state.steer < -0.2) .ride_left else if (state.steer > 0.2) .ride_right else .ride_center;
-        draw(id, player.x, y, 0.55);
-    }
+    const jump_height = state.jumpHeight();
+    draw(.shadow, player.x, player.y - 8, 0.5 - jump_height * 0.0015);
+    const y = player.y - jump_height;
+    const riding: Sprite = if (state.steer < -0.22) .ride_left else if (state.steer > 0.72) .ride_hard_right else if (state.steer > 0.22) .ride_right else .ride_center;
+    const trick_pose = if (state.air > 0) state.sequence.pose() else null;
+    const id = trick_pose orelse @intFromEnum(riding);
+    rider_sprite(id, player.x, y, if (trick_pose != null) 0.62 else 0.55, if (trick_pose != null) 0 else state.steer * 0.10, @intFromBool(state.air > 0));
     world_end();
     rect(0, 500, game.width, 50, 0x0564ac);
     const level: u32 = if (state.score < 30000) 1 else if (state.score < 70000) 2 else if (state.score < 120000) 3 else if (state.score < 170000) 4 else if (state.score < 220000) 5 else 6;
     hud(state.score, level, @intFromBool(state.crashed), @intFromBool(state.paused));
+    if (state.message_time > 0 and !state.crashed and !state.paused) {
+        const result = state.last_result;
+        trick_text(result.spins, result.flips, result.grabs, result.multiplier(), state.last_points, @intFromBool(result.ramp));
+    }
 }
 
 // Silhouette points hand-traced in logical coordinates from the clearer

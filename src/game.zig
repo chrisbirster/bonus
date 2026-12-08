@@ -1,4 +1,5 @@
 const std = @import("std");
+const tricks = @import("tricks.zig");
 
 pub const width: f32 = 800;
 pub const height: f32 = 550;
@@ -89,6 +90,10 @@ pub const Game = struct {
     air: f32 = 0,
     airtime: f32 = jump_air,
     ramp_trick: bool = false,
+    sequence: tricks.Sequence = .{},
+    last_result: tricks.Result = .{},
+    last_points: u32 = 0,
+    message_time: f32 = 0,
     paused: bool = false,
     score: u32 = 0,
     distance: f32 = 0,
@@ -107,6 +112,7 @@ pub const Game = struct {
             self.air = jump_air;
             self.airtime = jump_air;
             self.ramp_trick = false;
+            self.sequence = tricks.Sequence.begin(false);
         }
         const dt = std.math.clamp(dt_raw, 0, 0.05);
         const target: f32 = if (keys & left != 0 and keys & right == 0) -1 else if (keys & right != 0 and keys & left == 0) 1 else 0;
@@ -114,9 +120,13 @@ pub const Game = struct {
         self.x = std.math.clamp(self.x + self.steer * dt * 1.45, -1, 1);
         self.camera_x += (self.x * 0.74 - self.camera_x) * @min(dt * 5, 1);
         self.bank += (self.steer * -bank_limit - self.bank) * @min(dt * 6, 1);
+        self.message_time = @max(0, self.message_time - dt);
+        var landing: ?tricks.Result = null;
         if (self.air > 0) {
+            if (tricks.requested(keys)) |kind| self.sequence.request(kind, self.air);
+            self.sequence.advance(@min(dt, self.air));
             self.air = @max(0, self.air - dt);
-            if (self.air == 0 and self.ramp_trick) self.score += 1500;
+            if (self.air == 0) landing = self.sequence.result;
         }
         const speed: f32 = downhill_speed;
         self.distance += speed * dt;
@@ -128,9 +138,18 @@ pub const Game = struct {
                     self.air = ramp_air;
                     self.airtime = ramp_air;
                     self.ramp_trick = true;
+                    self.sequence = tricks.Sequence.begin(true);
                 } else {
                     self.crashed = true;
                 }
+            }
+        }
+        if (landing) |result| {
+            if (!self.crashed and result.points() > 0) {
+                self.last_result = result;
+                self.last_points = result.points();
+                self.score +|= self.last_points;
+                self.message_time = 1.8;
             }
         }
         // Recycle complete rows together, keeping spacing stable.
@@ -166,7 +185,7 @@ test "ramp launches and landing awards points" {
     g.update(0.05, 0);
     try std.testing.expect(g.air > 0);
     for (0..20) |_| g.update(0.05, 0);
-    try std.testing.expectEqual(@as(u32, 1500), g.score);
+    try std.testing.expectEqual(@as(u32, 3500), g.score);
 }
 
 test "obstacle collision and reset" {
@@ -241,4 +260,27 @@ test "row recycling preserves bounded object count and spacing" {
     try std.testing.expectEqual(@as(u32, row_count), g.row_serials[0]);
     try std.testing.expect(g.objects[0].z > 60);
     try std.testing.expectEqual(g.objects[0].z, g.objects[1].z);
+}
+
+test "manual jump can score a completed grab and only on landing" {
+    var g: Game = .{};
+    for (&g.objects) |*o| o.x = 3;
+    g.update(0.05, jump | tricks.grab_key);
+    for (0..4) |_| g.update(0.05, 0);
+    try std.testing.expectEqual(@as(u32, 0), g.score);
+    for (0..8) |_| g.update(0.05, 0);
+    try std.testing.expectEqual(@as(u32, 500), g.score);
+    try std.testing.expect(g.message_time > 0);
+}
+test "crash on landing cancels trick points" {
+    var g: Game = .{};
+    for (&g.objects) |*o| o.x = 3;
+    g.air = 0.01;
+    g.sequence = tricks.Sequence.begin(false);
+    g.sequence.result.grabs = 1;
+    g.sequence.result.actions = 1;
+    g.objects[0] = .{ .kind = .tree, .x = 0, .z = 0.1 };
+    g.update(0.05, 0);
+    try std.testing.expect(g.crashed);
+    try std.testing.expectEqual(@as(u32, 0), g.score);
 }

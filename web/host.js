@@ -42,7 +42,7 @@ function path_fill(rgb) {
 function placeholder(id, x, y, scale) {
   ctx.save();
   ctx.translate(x, y); ctx.scale(scale, scale);
-  if (id <= 7) {
+  if (id <= 11) {
     rect(-16, -30, 32, 30, 0x123acb);
     rect(-30, -90, 60, 60, 0xe92824);
     rect(-70, -80, 140, 12, 0xe92824);
@@ -73,6 +73,29 @@ function sprite(id, x, y, scale) {
   const dw = nominalWidth * scale, dh = dw * h / w;
   ctx.drawImage(image, sx, sy, w, h,
     x - dw * entry.anchor.x, y - dh * entry.anchor.y, dw, dh);
+}
+
+// Rotate around the board contact point. Airborne trick frames retain their
+// native aspect ratios and do not inherit steering lean.
+function rider_sprite(id, x, y, scale, lean, airborne) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(lean);
+  sprite(id, 0, 0, scale);
+  ctx.restore();
+}
+
+function trick_text(spins, flips, grabs, multiplier, points, ramp) {
+  const labels = [];
+  if (spins) labels.push(spins === 1 ? "360" : spins === 2 ? "720" : spins + " spins");
+  if (flips) labels.push(flips === 1 ? "Backflip" : flips + " flips");
+  if (grabs) labels.push(grabs === 1 ? "Grab" : grabs + " grabs");
+  if (ramp) labels.push("Air");
+  const label = labels.join(" + ") + (multiplier > 1 ? " " + multiplier + "x" : "");
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#e5211a";
+  ctx.font = "bold 26px Arial, sans-serif";
+  ctx.fillText(label + ": " + points.toLocaleString("en-US"), 400, 94, 760);
 }
 
 function hud(score, level, crashed, paused) {
@@ -138,12 +161,12 @@ async function start() {
   const response = await fetch("./game.wasm");
   if (!response.ok) throw new Error("game.wasm missing; build Zig first");
   const { instance } = await WebAssembly.instantiate(await response.arrayBuffer(),
-    { env: { rect, world_begin, world_end, path_begin, path_point, path_fill, sprite, hud } });
+    { env: { rect, world_begin, world_end, path_begin, path_point, path_fill, sprite, hud, trick_text, rider_sprite } });
   const game = instance.exports;
   game.init();
   const keys = new Set();
-  let reset = false, jump = false, pause = false;
-  const recognized = new Set(["ArrowLeft","ArrowRight","KeyA","KeyD","KeyR","Space","KeyP"]);
+  let reset = false, jump = false, pause = false, trick = 0;
+  const recognized = new Set(["ArrowLeft","ArrowRight","KeyA","KeyD","KeyR","Space","KeyP","KeyZ","KeyX","KeyC","KeyV"]);
   window.addEventListener("keydown", event => {
     if (!recognized.has(event.code) || event.target instanceof HTMLInputElement) return;
     event.preventDefault(); keys.add(event.code);
@@ -151,17 +174,21 @@ async function start() {
       if (event.code === "KeyR") reset = true;
       if (event.code === "Space") jump = true;
       if (event.code === "KeyP") pause = true;
+      if (event.code === "KeyZ") trick |= 32;
+      if (event.code === "KeyX") trick |= 64;
+      if (event.code === "KeyC") trick |= 128;
+      if (event.code === "KeyV") trick |= 256;
     }
   });
   window.addEventListener("keyup", event => keys.delete(event.code));
-  window.addEventListener("blur", () => { keys.clear(); reset = jump = pause = false; });
+  window.addEventListener("blur", () => { keys.clear(); reset = jump = pause = false; trick = 0; });
   let previous;
   function frame(now) {
     const dt = previous === undefined ? 0 : Math.min((now - previous) / 1000, 0.05);
     previous = now;
     const bits = (keys.has("ArrowLeft") || keys.has("KeyA") ? 1 : 0)
-      | (keys.has("ArrowRight") || keys.has("KeyD") ? 2 : 0) | (reset ? 4 : 0) | (jump ? 8 : 0) | (pause ? 16 : 0);
-    reset = jump = pause = false;
+      | (keys.has("ArrowRight") || keys.has("KeyD") ? 2 : 0) | (reset ? 4 : 0) | (jump ? 8 : 0) | (pause ? 16 : 0) | trick;
+    reset = jump = pause = false; trick = 0;
     game.update(dt, bits);
     game.render();
     requestAnimationFrame(frame);

@@ -27,11 +27,16 @@ The canonical assets are `web/assets/spritesheet.png` and `web/assets/atlas.json
 
 ## Controls
 
-Left/right or A/D steer. Space jumps; ramps automatically launch a longer horizontal 360 board grab. P toggles pause; R restarts. Downhill speed is 18 world units/sec (2.4x the initial 7.5), subject to tuning. Jump/pause input is edge-triggered. The course has 24 bounded, recycled objects in 12 staggered-depth rows, with varying tree sizes and ramps. The world banks up to approximately 8.6 degrees and follows the rider smoothly; the HUD stays fixed. Mountain contours and flat colors are approximated from the second recording (1:39.1). The score thresholds observed in the second recording are displayed; the complete original scoring and exit behavior remain to be implemented.
+Left/right or A/D steer. Space jumps; ramps automatically launch a longer horizontal 360 board grab. P toggles pause; R restarts. While airborne, Z selects a 360, X a backflip, C a board grab, and V a 720 (requires ramp airtime). Press a trick during the first 100 ms of an automatic ramp spin to replace it; later requests may queue one additional trick if enough airtime remains. These key bindings are recreation choices, not verified original controls. Downhill speed is 18 world units/sec (2.4x the initial 7.5), subject to tuning. Jump/pause input is edge-triggered. The course has 24 bounded, recycled objects in 12 staggered-depth rows, with varying tree sizes and ramps. The world banks up to approximately 8.6 degrees and follows the rider smoothly; the HUD stays fixed. Mountain contours and flat colors are approximated from the second recording (1:39.1). The score thresholds observed in the second recording are displayed; the complete original scoring and exit behavior remain to be implemented.
+
+## Trick scoring
+
+Completed rotations earn 1,000 points per full spin, flips 1,500, and generic grabs 500. Two or more completed actions multiply trick points by the action count (capped at 3). A clean ramp landing adds 2,500 air points. Points are awarded only on a safe landing; unfinished tricks earn no trick points. The base values are informed by footage; combo rules, durations and air bonus eligibility are prototype design choices, not recovered original code. Text is generated via Canvas. The atlas has no dedicated tail-grab frames.
 
 ## Layout
 
 - `src/main.zig`: exported WASM init/update/render and imported drawing functions.
+- `src/tricks.zig`: bounded trick sequence, frame selection, landing score and tests.
 - `src/game.zig`: deterministic gameplay, projection, steering, obstacles, ramp and jump state.
 - `web/host.js`: browser input, requestAnimationFrame, Canvas drawing, asset loading.
 - `web/index.html`: HTML shell.
@@ -46,7 +51,7 @@ Left/right or A/D steer. Space jumps; ramps automatically launch a longer horizo
 1. Bootstrap WASM/Canvas ABI, atlas and playable technical slice.
 2. Initial reference-based mountain silhouette, camera banking, depth projection and denser course implemented; visual calibration remains.
 3. Calibrate rider pivots, steering animation, obstacle sizes and ramp geometry.
-4. Refine jump/grab/spin/flip animation, collision and landing.
+4. Initial 360/720, flip, generic grab, queued combos and landing scoring implemented; visual and mechanical calibration remains.
 5. Reproduce level progression, scoring, HUD and menu; add regression tests and mobile controls.
 
 The first slice is not a faithful finished recreation. Build and browser verification are still required with the pinned Zig compiler.
