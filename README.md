@@ -27,7 +27,7 @@ The canonical assets are `web/assets/spritesheet.png` and `web/assets/atlas.json
 
 ## Controls
 
-Left/right or A/D steer. Space jumps; ramps automatically launch a longer horizontal 360 board grab. P toggles pause; R restarts. Downhill speed is 18 world units/sec (2.4x the initial 7.5), subject to tuning. Jump/pause input is edge-triggered. The score thresholds observed in the second recording are displayed; the complete original scoring and exit behavior remain to be implemented.
+Left/right or A/D steer. Space jumps; ramps automatically launch a longer horizontal 360 board grab. P toggles pause; R restarts. Downhill speed is 18 world units/sec (2.4x the initial 7.5), subject to tuning. Jump/pause input is edge-triggered. The course has 24 bounded, recycled objects in 12 staggered-depth rows, with varying tree sizes and ramps. The world banks up to approximately 8.6 degrees and follows the rider smoothly; the HUD stays fixed. Mountain contours and flat colors are approximated from the second recording (1:39.1). The score thresholds observed in the second recording are displayed; the complete original scoring and exit behavior remain to be implemented.
 
 ## Layout
 
@@ -44,7 +44,7 @@ Left/right or A/D steer. Space jumps; ramps automatically launch a longer horizo
 ## Roadmap
 
 1. Bootstrap WASM/Canvas ABI, atlas and playable technical slice.
-2. Match background silhouette, camera banking and perspective against footage.
+2. Initial reference-based mountain silhouette, camera banking, depth projection and denser course implemented; visual calibration remains.
 3. Calibrate rider pivots, steering animation, obstacle sizes and ramp geometry.
 4. Refine jump/grab/spin/flip animation, collision and landing.
 5. Reproduce level progression, scoring, HUD and menu; add regression tests and mobile controls.

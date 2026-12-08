@@ -22,6 +22,23 @@ function triangle(ax, ay, bx, by, cx, cy, rgb) {
   ctx.closePath(); ctx.fill();
 }
 
+// Bank only the world layer; HUD and pause text remain fixed.
+function world_begin(bank) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, 800, 500);
+  ctx.clip();
+  ctx.translate(400, 272);
+  ctx.rotate(bank);
+  ctx.translate(-400, -272);
+}
+function world_end() { ctx.restore(); }
+function path_begin(x, y) { ctx.beginPath(); ctx.moveTo(x, y); }
+function path_point(x, y) { ctx.lineTo(x, y); }
+function path_fill(rgb) {
+  ctx.closePath(); ctx.fillStyle = color(rgb); ctx.fill();
+}
+
 function placeholder(id, x, y, scale) {
   ctx.save();
   ctx.translate(x, y); ctx.scale(scale, scale);
@@ -121,7 +138,7 @@ async function start() {
   const response = await fetch("./game.wasm");
   if (!response.ok) throw new Error("game.wasm missing; build Zig first");
   const { instance } = await WebAssembly.instantiate(await response.arrayBuffer(),
-    { env: { rect, triangle, sprite, hud } });
+    { env: { rect, world_begin, world_end, path_begin, path_point, path_fill, sprite, hud } });
   const game = instance.exports;
   game.init();
   const keys = new Set();
