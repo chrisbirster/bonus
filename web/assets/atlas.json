@@ -1,12 +1,13 @@
 {
   "meta": {
-    "image": "spritesheet.png",
+    "image": "spritesheet-v2.png",
     "size": {
       "w": 1024,
-      "h": 1568
+      "h": 898
     },
-    "sha256": "3ba9e88bfa82bd67980fbbb0177a74bfe01ad097a7d8a1cd35365dac1cab90eb",
-    "coordinates": "top-left pixel origin"
+    "sha256": "7a6d4f7a6d30c401f7d6d253c7647b6f74d45cf2e1ffee5e7f2d602b2f5d752b",
+    "coordinates": "top-left pixel origin",
+    "source": "original master rider/effects; new footage scenery; no text"
   },
   "frames": {
     "ride_right": {
@@ -20,7 +21,8 @@
       "anchor": {
         "x": 0.5,
         "y": 1
-      }
+      },
+      "source": "prior master"
     },
     "ride_center": {
       "id": 1,
@@ -33,7 +35,8 @@
       "anchor": {
         "x": 0.5,
         "y": 1
-      }
+      },
+      "source": "prior master"
     },
     "ride_left": {
       "id": 2,
@@ -46,7 +49,8 @@
       "anchor": {
         "x": 0.5,
         "y": 1
-      }
+      },
+      "source": "prior master"
     },
     "ride_hard_right": {
       "id": 3,
@@ -59,7 +63,8 @@
       "anchor": {
         "x": 0.5,
         "y": 1
-      }
+      },
+      "source": "prior master"
     },
     "grab_back": {
       "id": 4,
@@ -72,7 +77,8 @@
       "anchor": {
         "x": 0.5,
         "y": 1
-      }
+      },
+      "source": "prior master"
     },
     "grab_front": {
       "id": 5,
@@ -85,7 +91,8 @@
       "anchor": {
         "x": 0.5,
         "y": 1
-      }
+      },
+      "source": "prior master"
     },
     "grab_side_left": {
       "id": 6,
@@ -98,7 +105,8 @@
       "anchor": {
         "x": 0.5,
         "y": 1
-      }
+      },
+      "source": "prior master"
     },
     "grab_side_right": {
       "id": 7,
@@ -111,7 +119,8 @@
       "anchor": {
         "x": 0.5,
         "y": 1
-      }
+      },
+      "source": "prior master"
     },
     "flip_overhead": {
       "id": 8,
@@ -124,7 +133,8 @@
       "anchor": {
         "x": 0.5,
         "y": 1
-      }
+      },
+      "source": "prior master"
     },
     "flip_inverted": {
       "id": 9,
@@ -137,7 +147,8 @@
       "anchor": {
         "x": 0.5,
         "y": 1
-      }
+      },
+      "source": "prior master"
     },
     "flip_diagonal": {
       "id": 10,
@@ -150,7 +161,8 @@
       "anchor": {
         "x": 0.5,
         "y": 1
-      }
+      },
+      "source": "prior master"
     },
     "flip_board_base": {
       "id": 11,
@@ -163,98 +175,145 @@
       "anchor": {
         "x": 0.5,
         "y": 1
-      }
+      },
+      "source": "prior master"
     },
     "tree_large": {
       "id": 12,
       "frame": {
-        "x": 8,
-        "y": 732,
-        "w": 386,
-        "h": 385
+        "x": 709,
+        "y": 457,
+        "w": 188,
+        "h": 179
       },
       "anchor": {
         "x": 0.5,
         "y": 1
-      }
+      },
+      "source": "second video",
+      "sourceTimeSeconds": 99.1,
+      "sourceCrop": [
+        780,
+        295,
+        995,
+        497
+      ]
     },
     "tree_small": {
       "id": 13,
       "frame": {
-        "x": 402,
-        "y": 732,
-        "w": 136,
-        "h": 144
+        "x": 905,
+        "y": 457,
+        "w": 86,
+        "h": 89
       },
       "anchor": {
         "x": 0.5,
         "y": 1
-      }
+      },
+      "source": "second video",
+      "sourceTimeSeconds": 99.1,
+      "sourceCrop": [
+        278,
+        352,
+        390,
+        460
+      ]
     },
     "ice_mound": {
       "id": 14,
       "frame": {
-        "x": 546,
+        "x": 8,
         "y": 732,
-        "w": 374,
-        "h": 107
+        "w": 256,
+        "h": 67
       },
       "anchor": {
         "x": 0.5,
         "y": 1
-      }
+      },
+      "source": "second video",
+      "sourceTimeSeconds": 93.9,
+      "sourceCrop": [
+        366,
+        431,
+        638,
+        512
+      ]
     },
     "stump": {
       "id": 15,
       "frame": {
-        "x": 8,
-        "y": 1125,
-        "w": 98,
-        "h": 69
+        "x": 272,
+        "y": 732,
+        "w": 170,
+        "h": 92
       },
       "anchor": {
         "x": 0.5,
         "y": 1
-      }
+      },
+      "source": "second video",
+      "sourceTimeSeconds": 100,
+      "sourceCrop": [
+        163,
+        509,
+        360,
+        606
+      ]
     },
     "ramp": {
       "id": 16,
       "frame": {
-        "x": 114,
-        "y": 1125,
-        "w": 104,
-        "h": 54
+        "x": 450,
+        "y": 732,
+        "w": 166,
+        "h": 76
       },
       "anchor": {
         "x": 0.5,
         "y": 1
-      }
+      },
+      "source": "second video",
+      "sourceTimeSeconds": 96,
+      "sourceCrop": [
+        258,
+        448,
+        437,
+        536
+      ]
     },
     "shadow_grab": {
       "id": 17,
       "frame": {
-        "x": 226,
-        "y": 1125,
+        "x": 624,
+        "y": 732,
         "w": 213,
         "h": 53
       },
       "anchor": {
         "x": 0.5,
         "y": 0.5
-      }
+      },
+      "source": "prior master"
     },
     "snow_spray": {
       "id": 18,
       "frame": {
         "x": 8,
-        "y": 1202,
+        "y": 832,
         "w": 600,
         "h": 58
       },
       "anchor": {
         "x": 0.5,
         "y": 1
+<<<<<<< HEAD
       }
+=======
+      },
+      "source": "prior master"
+>>>>>>> 70603e2 (new assets)
     }
   }
 }
