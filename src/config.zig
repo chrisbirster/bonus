@@ -1,6 +1,34 @@
 const std = @import("std");
 
-pub const Key = enum(u32) { tree_scale, stump_scale, boulder_scale, bank_degrees, field_width, steering_speed, downhill_speed, active_objects, jump_duration, camera_follow };
+// Explicit numeric IDs keep the WASM interface stable across Zig versions.
+pub const Key = enum(u32) {
+    tree_scale = 0,
+    stump_scale = 1,
+    boulder_scale = 2,
+    bank_degrees = 3,
+    field_width = 4,
+    steering_speed = 5,
+    downhill_speed = 6,
+    active_objects = 7,
+    jump_duration = 8,
+    camera_follow = 9,
+
+    pub fn fromId(id: u32) ?Key {
+        return switch (id) {
+            0 => .tree_scale,
+            1 => .stump_scale,
+            2 => .boulder_scale,
+            3 => .bank_degrees,
+            4 => .field_width,
+            5 => .steering_speed,
+            6 => .downhill_speed,
+            7 => .active_objects,
+            8 => .jump_duration,
+            9 => .camera_follow,
+            else => null,
+        };
+    }
+};
 pub const Settings = struct {
     tree_scale: f32 = 1.5,
     stump_scale: f32 = 1.5,
@@ -60,4 +88,13 @@ test "clamp settings and reject nonfinite inputs" {
     s.set(.downhill_speed, std.math.nan(f32));
     try std.testing.expectEqual(defaults.downhill_speed, s.downhill_speed);
     try std.testing.expectApproxEqAbs(@as(f32, 0.30), defaults.bankRadians(), 0.00001);
+}
+
+test "tuning IDs decode safely across Zig versions" {
+    for ([_]Key{ .tree_scale, .stump_scale, .boulder_scale, .bank_degrees, .field_width, .steering_speed, .downhill_speed, .active_objects, .jump_duration, .camera_follow }, 0..) |expected, i| {
+        try std.testing.expectEqual(expected, Key.fromId(@intCast(i)).?);
+        try std.testing.expectEqual(@as(u32, @intCast(i)), @intFromEnum(expected));
+    }
+    try std.testing.expect(Key.fromId(10) == null);
+    try std.testing.expect(Key.fromId(0xffffffff) == null);
 }

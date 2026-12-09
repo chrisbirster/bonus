@@ -1,6 +1,5 @@
 const game = @import("game.zig");
 const config = @import("config.zig");
-const std = @import("std");
 const camera = @import("camera.zig");
 const ramp = @import("render/ramp.zig");
 
@@ -73,11 +72,11 @@ export fn init() void {
 }
 
 export fn get_tuning(id: u32) f32 {
-    const key = std.meta.intToEnum(config.Key, id) catch return 0;
+    const key = config.Key.fromId(id) orelse return 0;
     return state.settings.get(key);
 }
 export fn set_tuning(id: u32, value: f32) f32 {
-    const key = std.meta.intToEnum(config.Key, id) catch return 0;
+    const key = config.Key.fromId(id) orelse return 0;
     var settings = state.settings;
     settings.set(key, value);
     state.applySettings(settings);
