@@ -2,20 +2,18 @@ const game = @import("game.zig");
 const config = @import("config.zig");
 const camera = @import("camera.zig");
 const ramp = @import("render/ramp.zig");
-const level = @import("level.zig");
 const collision = @import("collision.zig");
 
 // The browser provides these primitives. Zig controls all drawing decisions.
 extern "env" fn rect(x: f32, y: f32, w: f32, h: f32, rgb: u32) void;
-extern "env" fn world_begin(bank: f32, horizon_y: f32) void;
+extern "env" fn world_begin(bank: f32, pivot_x: f32, pivot_y: f32) void;
 extern "env" fn world_end() void;
 extern "env" fn path_begin(x: f32, y: f32) void;
 extern "env" fn path_point(x: f32, y: f32) void;
 extern "env" fn path_fill(rgb: u32) void;
 extern "env" fn sprite(id: u32, x: f32, y: f32, w: f32, h: f32) void;
-extern "env" fn hud(score: u32, level_number: u32, target: u32, crashed: u32, paused: u32, gate: u32, completed: u32, banner: u32) void;
-extern "env" fn gate_sign(x: f32, y: f32, w: f32) void;
-extern "env" fn trick_text(spins: u32, flips: u32, grabs: u32, jumps: u32, multiplier: u32, points: u32, ramp: u32) void;
+extern "env" fn hud(score: u32, level_number: u32, target: u32, crashed: u32, paused: u32, banner: u32) void;
+extern "env" fn trick_text(spins: u32, flips: u32, grabs: u32, jumps: u32, multiplier: u32, points: u32) void;
 extern "env" fn rider_sprite(id: u32, x: f32, y: f32, w: f32, h: f32, lean: f32) void;
 
 var state: game.Game = .{};
@@ -103,24 +101,11 @@ export fn toggle_debug() u32 {
     return @intFromBool(state.debug_draw);
 }
 export fn is_riding() u32 {
-    return @intFromBool(!state.crashed and !state.paused and !state.progress.completed and state.air <= 0);
+    return @intFromBool(!state.crashed and !state.paused and state.air <= 0);
 }
 export fn get_steer() f32 { return state.steer; }
 export fn get_score() u32 { return state.score; }
-export fn is_finished() u32 { return @intFromBool(state.crashed or state.progress.completed); }
-
-fn drawGate(cam: camera.Camera) void {
-    if (!state.progress.gate_active) return;
-    const z = state.progress.gate_z;
-    const left = cam.project(.{ .x = -level.gate_half_width, .y = 0, .z = z }) orelse return;
-    const right = cam.project(.{ .x = level.gate_half_width, .y = 0, .z = z }) orelse return;
-    const lt = cam.project(.{ .x = -level.gate_half_width, .y = 1.5, .z = z }) orelse return;
-    const rt = cam.project(.{ .x = level.gate_half_width, .y = 1.5, .z = z }) orelse return;
-    const pole = @max(2, left.pixels_per_unit * 0.045);
-    rect(left.x - pole / 2, lt.y, pole, left.y - lt.y, 0x1552a0);
-    rect(right.x - pole / 2, rt.y, pole, right.y - rt.y, 0x1552a0);
-    gate_sign((lt.x + rt.x) / 2, lt.y, rt.x - lt.x);
-}
+export fn is_finished() u32 { return @intFromBool(state.crashed); }
 
 fn drawDebug(cam: camera.Camera) void {
     if (!state.debug_draw) return;
@@ -145,7 +130,8 @@ fn drawDebug(cam: camera.Camera) void {
 
 export fn render() void {
     const cam: camera.Camera = .{ .x = state.camera_x };
-    world_begin(state.bank, cam.horizon());
+    const floor = cam.project(.{ .x = state.x, .y = 0, .z = 0 }) orelse return;
+    world_begin(state.bank, floor.x, floor.y);
     rect(-1000, -1000, 2800, 2600, 0xa7e6ed);
     drawTerrain(state.camera_x, cam.horizon() - 272);
 
@@ -153,7 +139,6 @@ export fn render() void {
     var drawn: [game.max_objects]bool = @splat(false);
     const objects = state.activeObjects();
     var rider_drawn = false;
-    var gate_drawn = false;
     for (0..objects.len) |_| {
         var best: ?usize = null;
         for (objects, 0..) |o, i| {
@@ -163,10 +148,6 @@ export fn render() void {
         const i = best orelse break;
         drawn[i] = true;
         const o = objects[i];
-        if (!gate_drawn and state.progress.gate_active and o.z < state.progress.gate_z) {
-            drawGate(cam);
-            gate_drawn = true;
-        }
         if (o.z < 0 and state.air > 0 and (o.kind == .ice or o.kind == .stump)) continue;
         if (o.z < 0 and !rider_drawn) {
             drawNearLowObstacles(cam);
@@ -175,7 +156,6 @@ export fn render() void {
         }
         drawObject(cam, o);
     }
-    if (!gate_drawn) drawGate(cam);
     if (!rider_drawn) {
         drawNearLowObstacles(cam);
         drawRider(cam);
@@ -183,10 +163,10 @@ export fn render() void {
     drawDebug(cam);
     world_end();
     rect(0, game.play_bottom, game.width, game.height - game.play_bottom, 0x0564ac);
-    hud(state.score, state.progress.number, state.progress.target(), @intFromBool(state.crashed), @intFromBool(state.paused), @intFromBool(state.progress.gate_active), @intFromBool(state.progress.completed), @intFromBool(state.progress.banner_time > 0));
-    if (state.message_time > 0 and !state.crashed and !state.paused and !state.progress.completed) {
+    hud(state.score, state.progress.number, state.progress.target(), @intFromBool(state.crashed), @intFromBool(state.paused), @intFromBool(state.progress.banner_time > 0));
+    if (state.message_time > 0 and !state.crashed and !state.paused) {
         const result = state.last_result;
-        trick_text(result.spins, result.flips, result.grabs, result.jumps, result.multiplier(), state.last_points, @intFromBool(result.ramp));
+        trick_text(result.spins, result.flips, result.grabs, result.jumps, state.last_multiplier, state.last_points);
     }
 }
 

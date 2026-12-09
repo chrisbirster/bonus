@@ -13,12 +13,32 @@ fn unit(v: u32) f32 {
     return @as(f32, @floatFromInt(v & 0xffff)) / 65535;
 }
 
+pub const Profile = struct { ramp_period: u32, second_chance: u32, forest: bool = false };
+pub fn profile(level: u32) Profile {
+    return switch (level) {
+        1, 2 => .{ .ramp_period = 4, .second_chance = 5 },
+        3, 4 => .{ .ramp_period = 5, .second_chance = 6 },
+        5, 6 => .{ .ramp_period = 4, .second_chance = 7 },
+        7, 8 => .{ .ramp_period = 3, .second_chance = 7 },
+        9 => .{ .ramp_period = 0, .second_chance = 10, .forest = true },
+        else => .{ .ramp_period = 3, .second_chance = 4 },
+    };
+}
 pub fn vary(pair: [2]Object, serial: u32, level: u32, half_width: f32, spacing: f32) [2]Object {
     var result = pair;
     const a = hash(serial +% (level *% 0x1a2b3c));
     const b = hash(a);
-    // Reserve ramps at regular intervals and vary their reachable lateral placement.
-    if (serial % 4 == 2 or result[0].kind == .ramp) {
+    const p = profile(level);
+    // Level 9 is a sustained forest; level 10 opens back up to mixed terrain.
+    if (p.forest) {
+        result[0].kind = if (a % 3 == 0) .small_tree else .tree;
+        result[0].x = (unit(a) * 2 - 1) * half_width * 0.95;
+        result[1].kind = if (b % 3 == 0) .small_tree else .tree;
+        result[1].x = (if (result[0].x < 0) @as(f32, 1) else -1) * half_width * (0.45 + unit(b) * 0.65);
+        result[1].z = result[0].z + spacing * (0.32 + 0.22 * unit(b));
+        return result;
+    }
+    if (serial % p.ramp_period == p.ramp_period - 2 or result[0].kind == .ramp) {
         result[0].kind = .ramp;
         result[0].x = (unit(a) * 2 - 1) * half_width * 0.65;
     } else {
@@ -33,7 +53,7 @@ pub fn vary(pair: [2]Object, serial: u32, level: u32, half_width: f32, spacing: 
     result[1].x = flank * half_width * (0.55 + unit(b) * 0.90);
     result[1].z = result[0].z + spacing * (0.16 + 0.20 * unit(hash(b)));
     // Later levels fill more of the existing bounded slots, not more slots.
-    result[1].enabled = b % 10 < @min(9, 4 + level);
+    result[1].enabled = b % 10 < p.second_chance;
     return result;
 }
 
@@ -47,5 +67,15 @@ test "seeded course keeps ramps reachable and scenery separated" {
         try std.testing.expect(a[1].z > a[0].z and a[1].z < a[0].z + 14);
         if (a[0].kind == .ramp) try std.testing.expect(a[0].enabled and @abs(a[0].x) < 2.2);
         try std.testing.expect(a[0].x * a[1].x <= 0);
+    }
+}
+
+test "forest contains only trees and endless course restores ramps" {
+    const base = [_]Object{ .{ .kind = .ramp, .x = 0, .z = 20 }, .{ .kind = .ice, .x = 0, .z = 22 } };
+    for (0..32) |i| {
+        const forest = vary(base, @intCast(i), 9, 2.2, 14);
+        for (forest) |o| try std.testing.expect(o.enabled and (o.kind == .tree or o.kind == .small_tree));
+        const open = vary(base, @intCast(i), 10, 2.2, 14);
+        try std.testing.expectEqual(collision.Kind.ramp, open[0].kind);
     }
 }

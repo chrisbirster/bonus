@@ -29,14 +29,16 @@ function triangle(ax, ay, bx, by, cx, cy, rgb) {
 }
 
 // Bank only the world layer; HUD and pause text remain fixed.
-function world_begin(bank, horizonY) {
+let worldBank = 0;
+function world_begin(bank, pivotX, pivotY) {
+  worldBank = bank;
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, 58, 800, 500);
   ctx.clip();
-  ctx.translate(400, horizonY);
+  ctx.translate(pivotX, pivotY);
   ctx.rotate(bank);
-  ctx.translate(-400, -horizonY);
+  ctx.translate(-pivotX, -pivotY);
 }
 function world_end() { ctx.restore(); }
 function path_begin(x, y) { ctx.beginPath(); ctx.moveTo(x, y); }
@@ -86,34 +88,26 @@ function sprite(id, x, y, w, h) {
 function rider_sprite(id, x, y, w, h, lean) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(lean);
+  // Keep the rider upright in screen space while its anchor follows terrain.
+  ctx.rotate(lean - worldBank);
   sprite(id, 0, 0, w, h);
   ctx.restore();
 }
 
-function trick_text(spins, flips, grabs, jumps, multiplier, points, ramp) {
+function trick_text(spins, flips, grabs, jumps, multiplier, points) {
   const labels = [];
-  if (spins) labels.push(spins === 1 ? "360" : spins === 2 ? "720" : spins + " spins");
-  if (flips) labels.push(flips === 1 ? "Backflip" : flips + " flips");
-  if (grabs) labels.push(grabs === 1 ? "Grab" : grabs + " grabs");
-  if (jumps) labels.push("Double backflip to tail grab");
-  if (ramp) labels.push("Air");
-  const label = labels.join(" + ") + (multiplier > 1 ? " " + multiplier + "x" : "");
+  if (spins) labels.push(multiplier >= 3 ? "Huge spin" : "Great spin");
+  if (flips) labels.push(multiplier >= 4 ? "Awesome flip" : "Nice flip");
+  if (grabs) labels.push("Sweet grab");
+  if (jumps) labels.push("Sweet jump");
+  const label = labels.join(" + ") + " " + multiplier + "x";
   ctx.textAlign = "center";
   ctx.fillStyle = "#e5211a";
   ctx.font = "bold 26px Arial, sans-serif";
   ctx.fillText(label + ": " + points.toLocaleString("en-US"), 400, 137, 760);
 }
 
-function gate_sign(x,y,w) {
-  const height = Math.max(2,w*0.22);
-  rect(x-w/2,y,w,height,0x1552a0);
-  ctx.fillStyle = "#fff"; ctx.textAlign = "center";
-  ctx.font = "bold " + Math.max(2,height*0.72) + "px Arial";
-  ctx.fillText("EXIT",x,y+height*0.78,w);
-}
-
-function hud(score, level, target, crashed, paused, gate, completed, banner) {
+function hud(score, level, target, crashed, paused, banner) {
   rect(0, 0, 800, 58, 0x1552a0);
   ctx.textAlign = "left"; ctx.fillStyle = "#fff";
   ctx.font = "23px Arial, sans-serif";
@@ -121,16 +115,16 @@ function hud(score, level, target, crashed, paused, gate, completed, banner) {
   ctx.textAlign = "right"; ctx.fillText("Best: " + best.toLocaleString("en-US"), 792, 37);
   ctx.textAlign = "center"; ctx.fillStyle = "#e5211a";
   ctx.font = "bold 30px Arial, sans-serif";
-  if (banner || level === 1 && score === 0) ctx.fillText("Level " + level, 400, 245);
+  if (banner) ctx.fillText("Level " + level, 400, 245);
   ctx.font = "22px Arial, sans-serif"; ctx.fillStyle = "#fff";
   ctx.textAlign = "left"; ctx.fillText("Level " + level, 10, 586);
   ctx.textAlign = "center"; ctx.fillStyle = "#7dd8ff";
-  ctx.fillText(gate ? "EXIT OPEN — ride through the gate" : "Exit at " + target.toLocaleString("en-US"), 400, 586);
-  if (crashed || paused || completed) {
+  ctx.fillText(target === 0 ? "NO LIMIT" : "Exit at " + target.toLocaleString("en-US"), 400, 586);
+  if (crashed || paused) {
     ctx.fillStyle = "#20272caa"; ctx.fillRect(0, 58, 800, 500);
     ctx.fillStyle = "#fff"; ctx.font = "bold 32px Arial, sans-serif";
-    ctx.fillText(completed ? "Mountain conquered!" : crashed ? "Wipeout!" : "Paused", 400, 295);
-    ctx.font = "20px Arial, sans-serif"; ctx.fillText(completed || crashed ? "R: restart · Esc: menu" : "P: resume · Esc: menu", 400, 330);
+    ctx.fillText(crashed ? "Wipeout!" : "Paused", 400, 295);
+    ctx.font = "20px Arial, sans-serif"; ctx.fillText(crashed ? "R: restart · Esc: menu" : "P: resume · Esc: menu", 400, 330);
   }
 }
 
@@ -143,7 +137,7 @@ function drawMenu() {
   ctx.fillStyle="#fff"; ctx.font="20px Arial";
   ctx.fillText("← → / A D: carve   ·   Space: jump",400,350);
   ctx.fillText("Z: 360   X: flip   C: grab   V: 720   B: double flip + grab",400,382);
-  ctx.fillText("Score points, then ride through the exit to advance.",400,414);
+  ctx.fillText("Score points to advance. Level 10 has no limit.",400,414);
   ctx.fillText("P: pause   R: restart   F2: tune   F3: collision guides",400,446);
 }
 
@@ -189,7 +183,7 @@ async function start() {
   const response = await fetch("./game.wasm");
   if (!response.ok) throw new Error("game.wasm missing; build Zig first");
   const { instance } = await WebAssembly.instantiate(await response.arrayBuffer(),
-    { env: { rect, world_begin, world_end, path_begin, path_point, path_fill, sprite, hud, trick_text, rider_sprite, gate_sign } });
+    { env: { rect, world_begin, world_end, path_begin, path_point, path_fill, sprite, hud, trick_text, rider_sprite } });
   const game = instance.exports;
   game.init();
   const audio = createAudio();

@@ -8,6 +8,7 @@ const level = @import("level.zig");
 const course = @import("course.zig");
 const physics = @import("player/physics.zig");
 const animation = @import("player/animation.zig");
+const scoring = @import("scoring.zig");
 
 pub const width: f32 = 800;
 pub const height: f32 = 600;
@@ -118,6 +119,9 @@ pub const Game = struct {
     animation_state: animation.Controller = .{},
     last_result: tricks.Result = .{},
     last_points: u32 = 0,
+    last_multiplier: u32 = 1,
+    streak: scoring.Streak = .{},
+    survival: scoring.Survival = .{},
     message_time: f32 = 0,
     paused: bool = false,
     score: u32 = 0,
@@ -141,7 +145,7 @@ pub const Game = struct {
             self.crash_time = @min(0.4, self.crash_time + std.math.clamp(dt_raw, 0, 0.05));
             return;
         }
-        if (self.paused or self.progress.completed) return;
+        if (self.paused) return;
         const dt = std.math.clamp(dt_raw, 0, 0.05);
         if (keys & jump != 0 and self.air > 0) self.jump_buffer = 0.10;
         self.jump_buffer = @max(0, self.jump_buffer - dt);
@@ -158,7 +162,8 @@ pub const Game = struct {
         }
         const target: f32 = if (keys & left != 0 and keys & right == 0) -1 else if (keys & right != 0 and keys & left == 0) 1 else 0;
         const previous_x = self.x;
-        self.steer += (target - self.steer) * (1 - @exp(-dt * steering_response));
+        const response: f32 = if (target * self.steer < 0) 32 else steering_response;
+        self.steer += (target - self.steer) * (1 - @exp(-dt * response));
         self.x = std.math.clamp(self.x + self.steer * dt * self.settings.steering_speed, -self.settings.field_width / 2, self.settings.field_width / 2);
         self.camera_x += (self.x * self.settings.camera_follow - self.camera_x) * (1 - @exp(-dt * camera_response));
         // Bound tracking lag to keep the rider within the visible playfield.
@@ -172,7 +177,7 @@ pub const Game = struct {
                 return;
             }
         }
-        self.bank += (self.steer * -self.settings.bankRadians() - self.bank) * @min(dt * 6, 1);
+        self.bank += (self.steer * -self.settings.bankRadians() - self.bank) * (1 - @exp(-dt * 9));
         self.message_time = @max(0, self.message_time - dt);
         if (self.air > 0) {
             if (tricks.requested(keys)) |kind| self.requestTrick(kind);
@@ -192,7 +197,6 @@ pub const Game = struct {
             const previous = object.z;
             object.z -= speed * dt;
             if (!object.enabled) continue;
-            if (self.progress.gate_active and @abs(previous - self.progress.gate_z) < 6 and @abs(object.x) < 1.15) object.x = if (object.x < 0) -1.6 else 1.6;
             if (object.kind == .tree or object.kind == .small_tree) {
                 if (collision.overlap(object.kind, previous_x - object.x, self.x - object.x, previous, object.z) != null) {
                     self.crashed = true;
@@ -239,17 +243,33 @@ pub const Game = struct {
                 self.events |= 2;
                 if (self.air == 0) self.animation_state.land(result.points() > 0);
             }
-            if (!self.crashed and self.pending_low_hit == 0 and result.points() > 0) {
-                self.last_result = result;
-                self.last_points = result.points();
-                self.score +|= self.last_points;
-                self.events |= 8;
-                self.message_time = 1.8;
+            if (!self.crashed and self.pending_low_hit == 0) {
+                const award = self.streak.award(result);
+                if (award.points > 0) {
+                    self.last_result = result;
+                    self.last_points = award.points;
+                    self.last_multiplier = award.multiplier;
+                    self.score +|= award.points;
+                    self.events |= 8;
+                    self.message_time = 1.8;
+                }
             }
         }
         if (!self.crashed and self.pending_low_hit == 0) {
-            if (self.progress.advance(self.score, speed * dt, previous_x, self.x, dt)) {
+            self.score +|= self.survival.advance(self.progress.number, dt);
+            if (self.progress.advance(self.score, dt)) {
                 self.events |= 16;
+                // Rebuild only the distant course at a transition; near
+                // obstacles remain where the player already saw them.
+                const spacing = course_length / @as(f32, @floatFromInt(self.settings.rows()));
+                for (0..self.settings.rows()) |i| {
+                    const index = i * 2;
+                    if (self.objects[index].z < 24) continue;
+                    const base = rowPair(self.row_serials[i], self.objects[index].z, spacing);
+                    const pair = course.vary(base, self.row_serials[i], self.progress.number, self.settings.field_width / 2, spacing);
+                    self.objects[index] = pair[0];
+                    self.objects[index + 1] = pair[1];
+                }
             }
         }
         self.constrainCamera();
@@ -287,6 +307,15 @@ pub const Game = struct {
         if (changed_density) {
             self.objects = initialObjectsFor(settings.rows());
             self.row_serials = initialSerials();
+            if (self.progress.number > 1) {
+                const spacing = course_length / @as(f32, @floatFromInt(settings.rows()));
+                for (0..settings.rows()) |i| {
+                    const index = i * 2;
+                    const pair = course.vary(.{ self.objects[index], self.objects[index + 1] }, self.row_serials[i], self.progress.number, settings.field_width / 2, spacing);
+                    self.objects[index] = pair[0];
+                    self.objects[index + 1] = pair[1];
+                }
+            }
             self.pending_low_hit = 0;
         }
     }
@@ -329,7 +358,7 @@ test "ramp launches and landing awards points" {
     g.update(0.05, 0);
     try std.testing.expect(g.air > 0);
     for (0..20) |_| g.update(0.05, 0);
-    try std.testing.expectEqual(@as(u32, 3500), g.score);
+    try std.testing.expectEqual(@as(u32, 1000), g.last_points);
 }
 
 test "obstacle collision and reset" {
@@ -411,9 +440,9 @@ test "manual jump can score a completed grab and only on landing" {
     for (&g.objects) |*o| o.x = 3;
     g.update(0.05, jump | tricks.grab_key);
     for (0..4) |_| g.update(0.05, 0);
-    try std.testing.expectEqual(@as(u32, 0), g.score);
+    try std.testing.expectEqual(@as(u32, 0), g.last_points);
     for (0..12) |_| g.update(0.05, 0);
-    try std.testing.expectEqual(@as(u32, 500), g.score);
+    try std.testing.expectEqual(@as(u32, 300), g.last_points);
     try std.testing.expect(g.message_time > 0);
 }
 test "crash on landing cancels trick points" {
@@ -553,11 +582,11 @@ test "jump buffer triggers on next grounded step" {
     try std.testing.expect(g.air > 0.6);
 }
 
-test "boulder jumps and ramps share all four trick inputs" {
+test "boulder jumps and ramps share all five trick inputs and rewards" {
     const cases = [_]struct { key: u32, points: u32 }{
         .{ .key = tricks.spin_key, .points = 1000 },
         .{ .key = tricks.flip_key, .points = 1500 },
-        .{ .key = tricks.grab_key, .points = 500 },
+        .{ .key = tricks.grab_key, .points = 300 },
         .{ .key = tricks.double_spin_key, .points = 2000 },
         .{ .key = tricks.combo_key, .points = 3000 },
     };
@@ -575,8 +604,8 @@ test "boulder jumps and ramps share all four trick inputs" {
             rock.update(0.01, 0);
             launch.update(0.01, 0);
         }
-        try std.testing.expectEqual(entry.points, rock.score);
-        try std.testing.expectEqual(entry.points + 2500, launch.score);
+        try std.testing.expectEqual(entry.points, rock.last_points);
+        try std.testing.expectEqual(entry.points, launch.last_points);
     }
 }
 test "steering around boulder does not require jump" {
@@ -585,4 +614,19 @@ test "steering around boulder does not require jump" {
     g.objects[0] = .{ .kind = .ice, .x = 1, .z = 0.1 };
     g.update(0.016, 0);
     try std.testing.expect(!g.crashed and g.air == 0);
+}
+
+test "survival points advance level and level ten never finishes" {
+    var g: Game = .{};
+    for (&g.objects) |*o| o.enabled = false;
+    g.score = 29999;
+    for (0..12) |_| g.update(1.0 / 120.0, 0);
+    try std.testing.expectEqual(@as(u32, 2), g.progress.number);
+    g.progress.number = 9;
+    g.score = 429999;
+    g.update(1.0 / 120.0, 0);
+    try std.testing.expectEqual(@as(u32, 10), g.progress.number);
+    const distance = g.distance;
+    g.update(1.0 / 120.0, 0);
+    try std.testing.expect(g.distance > distance);
 }

@@ -36,12 +36,8 @@ pub const Result = struct {
     actions: u32 = 0,
     ramp: bool = false,
 
-    pub fn multiplier(self: Result) u32 {
-        return @max(1, @min(self.actions, 3));
-    }
     pub fn points(self: Result) u32 {
-        const base = self.spins * 1000 + self.flips * 1500 + self.grabs * 500 + self.jumps * 3000;
-        return base * self.multiplier() + if (self.ramp) @as(u32, 2500) else 0;
+        return self.spins * 1000 + self.flips * 1500 + self.grabs * 300 + self.jumps * 3000;
     }
 };
 
@@ -145,7 +141,7 @@ test "automatic ramp spin waits through takeoff and completes at calibrated time
     sequence.advance(0.50);
     try std.testing.expectEqual(@as(u32, 0), sequence.result.spins);
     sequence.advance(0.20);
-    try std.testing.expectEqual(@as(u32, 3500), sequence.result.points());
+    try std.testing.expectEqual(@as(u32, 1000), sequence.result.points());
 }
 test "720 and double flip grab use shared sequences" {
     var sequence = Sequence.begin(false);
@@ -160,7 +156,7 @@ test "720 and double flip grab use shared sequences" {
     sequence.advance(0.14);
     try std.testing.expectEqual(@as(u32, 1), sequence.result.jumps);
 }
-test "queue completes two actions with combo multiplier" {
+test "queue completes two actions with additive base points" {
     var sequence = Sequence.begin(false);
     sequence.request(.spin, 1.5);
     sequence.advance(0.20);
@@ -168,7 +164,7 @@ test "queue completes two actions with combo multiplier" {
     sequence.advance(1.15);
     try std.testing.expectEqual(@as(u32, 1), sequence.result.spins);
     try std.testing.expectEqual(@as(u32, 1), sequence.result.flips);
-    try std.testing.expectEqual(@as(u32, 5000), sequence.result.points());
+    try std.testing.expectEqual(@as(u32, 2500), sequence.result.points());
 }
 test "late requests cannot score unfinished moves" {
     var sequence = Sequence.begin(false);
