@@ -38,3 +38,7 @@ Tuning pass: lateral bounds ±1.4 (formerly ±1), steering speed 2.35 (1.45), re
 ### Viewport calibration
 
 The reference game occupies about 536 x 402 pixels in the resized comparison (~4:3); the previous local canvas is 538 x 370 (~800:550). The reference header is ~39 px and footer ~28 px. Restore a 4:3 logical viewport (800 x 600), top HUD 58 px and bottom HUD 42 px. Keep the camera distance, eye height and FOV unchanged; adjust its principal point to (400,347) and viewport height to 600 so the board remains near the lower edge. These choices are initial calibration, not exact original renderer parameters.
+
+### Wider, less crowded slope — follow-up tuning
+
+Increase lateral bounds to ±2.2, steering speed to 3.1, steering response to 20, and reduce base camera follow to 0.42 and response to 10. Limit camera-relative lateral offset to 0.68 grounded / 0.60 airborne to keep board framing safe near edges. Reduce object pool to 16 in eight 14-unit segments, start at depth 18, extend draw distance to 128, and spread scenery by 2.4 (ramps retain their prior lateral placement). These are tuning choices requested after playtesting; sprite dimensions, jump physics, HUD and downhill velocity are unchanged. Verify the new feel in a real browser.

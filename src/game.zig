@@ -7,15 +7,17 @@ pub const width: f32 = 800;
 pub const height: f32 = 600;
 pub const play_top: f32 = 58;
 pub const play_bottom: f32 = 558;
-pub const max_depth: f32 = 106;
-pub const row_count = 12;
-pub const row_spacing: f32 = 9;
-pub const track_half_width: f32 = 1.4;
-pub const steering_speed: f32 = 2.35;
-pub const steering_response: f32 = 18;
-pub const camera_follow: f32 = 0.64;
-pub const camera_response: f32 = 12;
-pub const scenery_spread: f32 = 1.55;
+pub const max_depth: f32 = 128;
+pub const row_count = 8;
+pub const row_spacing: f32 = 14;
+pub const track_half_width: f32 = 2.2;
+pub const steering_speed: f32 = 3.1;
+pub const steering_response: f32 = 20;
+pub const camera_follow: f32 = 0.42;
+pub const camera_response: f32 = 10;
+pub const camera_edge_limit: f32 = 0.68;
+pub const camera_air_edge_limit: f32 = 0.60;
+pub const scenery_spread: f32 = 2.4;
 pub const low_hit_grace: f32 = 0.075;
 pub const course_length: f32 = row_spacing * row_count;
 pub const object_count = row_count * 2;
@@ -66,7 +68,7 @@ fn rowPair(serial: u32, z: f32) [2]Object {
 fn initialObjects() [object_count]Object {
     var objects: [object_count]Object = undefined;
     for (0..row_count) |i| {
-        const pair = rowPair(@intCast(i), 14 + @as(f32, @floatFromInt(i)) * row_spacing);
+        const pair = rowPair(@intCast(i), 18 + @as(f32, @floatFromInt(i)) * row_spacing);
         objects[i * 2] = pair[0];
         objects[i * 2 + 1] = pair[1];
     }
@@ -128,6 +130,7 @@ pub const Game = struct {
         self.camera_x += (self.x * camera_follow - self.camera_x) * (1 - @exp(-dt * camera_response));
         // Bound tracking lag to keep the rider within the visible playfield.
         self.camera_x = std.math.clamp(self.camera_x, self.x * camera_follow - 0.18, self.x * camera_follow + 0.18);
+        self.constrainCamera();
         if (self.pending_low_hit > 0) {
             self.pending_low_hit = @max(0, self.pending_low_hit - dt);
             if (self.pending_low_hit == 0) {
@@ -181,6 +184,7 @@ pub const Game = struct {
                 self.message_time = 1.8;
             }
         }
+        self.constrainCamera();
         // Recycle complete rows together, keeping spacing stable.
         for (0..row_count) |i| {
             const index = i * 2;
@@ -192,6 +196,13 @@ pub const Game = struct {
                 self.objects[index + 1] = pair[1];
             }
         }
+    }
+
+    fn constrainCamera(self: *Game) void {
+        // A wider world must not put the board outside the viewport.
+        // Follow more strongly only near the screen edges.
+        const limit = if (self.air > 0) camera_air_edge_limit else camera_edge_limit;
+        self.camera_x = std.math.clamp(self.camera_x, self.x - limit, self.x + limit);
     }
 
     pub fn riderElevation(self: Game) f32 {
@@ -273,7 +284,7 @@ test "speed is increased and a jump cannot restart midair" {
 
 test "camera follows smoothly and banks within limit" {
     var g: Game = .{};
-    for (&g.objects) |*o| o.x = 3;
+    for (&g.objects) |*o| o.x = 5;
     for (0..12) |_| g.update(0.05, right);
     try std.testing.expect(g.camera_x > 0 and g.camera_x < g.x);
     try std.testing.expect(g.bank < 0 and @abs(g.bank) <= bank_limit);
@@ -296,7 +307,7 @@ test "row recycling preserves bounded object count and spacing" {
     g.objects[0].z = -1.9;
     g.objects[1].z = -1.9;
     g.update(0.05, 0);
-    try std.testing.expectEqual(@as(usize, 24), g.objects.len);
+    try std.testing.expectEqual(@as(usize, 16), g.objects.len);
     try std.testing.expectEqual(@as(u32, row_count), g.row_serials[0]);
     try std.testing.expect(g.objects[0].z > 60);
     try std.testing.expect(g.objects[1].z > g.objects[0].z);
@@ -351,7 +362,7 @@ test "wider slope reaches sides quickly and camera leaves room to carve" {
     for (0..60) |_| g.update(1.0 / 60.0, right);
     try std.testing.expectApproxEqAbs(track_half_width, g.x, 0.001);
     try std.testing.expect(g.x - g.camera_x > 0.4);
-    for (0..90) |_| g.update(1.0 / 60.0, left);
+    for (0..120) |_| g.update(1.0 / 60.0, left);
     try std.testing.expectApproxEqAbs(-track_half_width, g.x, 0.001);
 }
 test "course is spread laterally and staggered in depth" {
@@ -364,4 +375,22 @@ test "course is spread laterally and staggered in depth" {
         if (@abs(a.x) > track_half_width or @abs(b.x) > track_half_width) scenery_on_flank = true;
     }
     try std.testing.expect(scenery_on_flank);
+}
+
+test "wider carving keeps board on screen including airborne edges" {
+    var g: Game = .{};
+    for (&g.objects) |*o| o.x = 5;
+    for (0..60) |_| g.update(1.0 / 60.0, right);
+    try std.testing.expectApproxEqAbs(track_half_width, g.x, 0.001);
+    for (0..30) |i| {
+        g.update(1.0 / 60.0, if (i == 0) right | jump else right);
+        const cam: camera.Camera = .{ .x = g.camera_x };
+        const board = cam.project(.{ .x = g.x, .y = g.riderElevation(), .z = 0 }).?;
+        try std.testing.expect(board.x > 100 and board.x < width - 100);
+    }
+    for (0..120) |_| g.update(1.0 / 60.0, left);
+    try std.testing.expectApproxEqAbs(-track_half_width, g.x, 0.001);
+    const cam: camera.Camera = .{ .x = g.camera_x };
+    const board = cam.project(.{ .x = g.x, .y = 0, .z = 0 }).?;
+    try std.testing.expect(board.x > 100 and board.x < width - 100);
 }
