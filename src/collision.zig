@@ -1,4 +1,5 @@
 const std = @import("std");
+const physics = @import("player/physics.zig");
 pub const Kind = enum { tree, small_tree, ice, stump, ramp };
 
 pub fn radius(kind: Kind) f32 {
@@ -52,12 +53,7 @@ pub fn obstacleHeight(kind: Kind, boulder_scale: f32, stump_scale: f32) f32 {
     };
 }
 
-pub fn elevation(remaining: f32, duration: f32, ramp_jump: bool, ramp_height: f32) f32 {
-    if (remaining <= 0 or duration <= 0) return 0;
-    const p = std.math.clamp(1 - remaining / duration, 0, 1);
-    const peak: f32 = if (ramp_jump) 120.0 / 145.0 else 85.0 / 145.0;
-    return 4 * p * (1 - p) * peak + if (ramp_jump) ramp_height * (1 - p) else 0;
-}
+pub const elevation = physics.elevation;
 
 // Preserve a small arcade takeoff allowance, not blanket airborne immunity.
 pub fn clearsLow(height: f32, remaining: f32, duration: f32, ramp_jump: bool, ramp_height: f32) bool {

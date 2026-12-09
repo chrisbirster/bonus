@@ -15,7 +15,7 @@ extern "env" fn path_fill(rgb: u32) void;
 extern "env" fn sprite(id: u32, x: f32, y: f32, w: f32, h: f32) void;
 extern "env" fn hud(score: u32, level_number: u32, target: u32, crashed: u32, paused: u32, gate: u32, completed: u32, banner: u32) void;
 extern "env" fn gate_sign(x: f32, y: f32, w: f32) void;
-extern "env" fn trick_text(spins: u32, flips: u32, grabs: u32, multiplier: u32, points: u32, ramp: u32) void;
+extern "env" fn trick_text(spins: u32, flips: u32, grabs: u32, jumps: u32, multiplier: u32, points: u32, ramp: u32) void;
 extern "env" fn rider_sprite(id: u32, x: f32, y: f32, w: f32, h: f32, lean: f32) void;
 
 var state: game.Game = .{};
@@ -63,16 +63,11 @@ fn drawRider(cam: camera.Camera) void {
         const spray = @abs(state.steer);
         sprite(@intFromEnum(Sprite.snow_spray), floor.x - state.steer * 32, floor.y - 2, floor.pixels_per_unit * (0.45 + spray * 0.8), floor.pixels_per_unit * 0.12);
     }
-    const riding: Sprite = if (state.steer < -0.22) .ride_left else if (state.steer > 0.92) .ride_hard_right else if (state.steer > 0.22) .ride_right else .ride_center;
-    const trick_pose = if (state.air > 0) state.sequence.pose() else null;
-    const id = trick_pose orelse @intFromEnum(riding);
-    // Keep standing poses at a consistent height; crouched and inverted
-    // poses preserve their relative source dimensions instead of stretching.
-    const relative_height: f32 = if (trick_pose != null) switch (id) {
-        4, 5, 6, 7 => 0.61, 8 => 0.75, 9 => 1.02, 10 => 1.18, 11 => 0.78, else => 1,
-    } else 1;
-    const lean: f32 = if (state.crashed) state.crash_time * 3.2 else if (trick_pose != null) 0 else state.steer * 0.06;
-    rider_sprite(id, board.x, board.y, 0, (board.y - head.y) * relative_height, lean);
+    const pose = state.animation_state.pose(state.air, state.sequence, state.steer, state.crashed, state.crash_time);
+    const standing_height = board.y - head.y;
+    const pose_height = standing_height * pose.scale;
+    const y = if (pose.center_pivot) board.y - standing_height * 0.42 + pose_height * 0.5 else board.y;
+    rider_sprite(pose.id, board.x, y, 0, pose_height, pose.lean);
 }
 
 export fn init() void {
@@ -191,7 +186,7 @@ export fn render() void {
     hud(state.score, state.progress.number, state.progress.target(), @intFromBool(state.crashed), @intFromBool(state.paused), @intFromBool(state.progress.gate_active), @intFromBool(state.progress.completed), @intFromBool(state.progress.banner_time > 0));
     if (state.message_time > 0 and !state.crashed and !state.paused and !state.progress.completed) {
         const result = state.last_result;
-        trick_text(result.spins, result.flips, result.grabs, result.multiplier(), state.last_points, @intFromBool(result.ramp));
+        trick_text(result.spins, result.flips, result.grabs, result.jumps, result.multiplier(), state.last_points, @intFromBool(result.ramp));
     }
 }
 

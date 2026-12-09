@@ -54,3 +54,7 @@ Implemented configurable height-aware clearance for boulders and stumps, swept t
 ### Original gameplay clarification from the player
 
 Boulder jumps and ramps support the same tricks. Grounded boulder contact ends the run; jumping after contact cannot rescue it. Shared trick requests now include 720 on normal jumps when time permits, and ramp takeoff-frame input is accepted. Existing ramp air bonus and the stump grace interval are retained as prototype choices, not confirmed original rules. No changes to field edges or scenery assets.
+
+## December 9 animation overhaul (first fidelity slice)
+
+Reference: Screen Recording 2026-12-09 at 12.30.46 PM.mov. At ~97.5–98.75 s, the two inversion cycles culminate in the arms-raised frame by 98.75; the existing atlas has the arms-raised ride_center pose. Prior audit measured approximately 0.63–0.75 s for visible spins. Calibrate spin to 0.65 s, flip to 0.60 s, double spin to 1.20 s, double flip + generic grab to 1.25 s. These are estimates, not recovered constants. Add 80 ms takeoff and settling, 350 ms scored landing recovery. Early move selection allows longer flight for both ramp and Space takeoffs; late requests cannot extend flight. Longer jumps increase apex up to 30%. Use common source-pixel scale and a body-centered pivot for flips. Retain scoring (including provisional ramp bonus) and world camera for subsequent fidelity slices. B selects the new combination using existing art; dedicated tail-grab frame remains missing. No canonical sprite changes.

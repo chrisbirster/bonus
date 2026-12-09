@@ -6,6 +6,8 @@ const ramp = @import("render/ramp.zig");
 const collision = @import("collision.zig");
 const level = @import("level.zig");
 const course = @import("course.zig");
+const physics = @import("player/physics.zig");
+const animation = @import("player/animation.zig");
 
 pub const width: f32 = 800;
 pub const height: f32 = 600;
@@ -113,6 +115,7 @@ pub const Game = struct {
     airtime: f32 = jump_air,
     ramp_trick: bool = false,
     sequence: tricks.Sequence = .{},
+    animation_state: animation.Controller = .{},
     last_result: tricks.Result = .{},
     last_points: u32 = 0,
     message_time: f32 = 0,
@@ -142,6 +145,7 @@ pub const Game = struct {
         const dt = std.math.clamp(dt_raw, 0, 0.05);
         if (keys & jump != 0 and self.air > 0) self.jump_buffer = 0.10;
         self.jump_buffer = @max(0, self.jump_buffer - dt);
+        self.animation_state.advance(dt);
         if ((keys & jump != 0 or self.jump_buffer > 0) and self.air == 0) {
             self.jump_buffer = 0;
             self.events |= 1;
@@ -149,6 +153,7 @@ pub const Game = struct {
             self.airtime = self.settings.jump_duration;
             self.ramp_trick = false;
             self.sequence = tricks.Sequence.begin(false);
+            self.animation_state.begin();
             self.pending_low_hit = 0;
         }
         const target: f32 = if (keys & left != 0 and keys & right == 0) -1 else if (keys & right != 0 and keys & left == 0) 1 else 0;
@@ -169,12 +174,14 @@ pub const Game = struct {
         }
         self.bank += (self.steer * -self.settings.bankRadians() - self.bank) * @min(dt * 6, 1);
         self.message_time = @max(0, self.message_time - dt);
+        if (self.air > 0) {
+            if (tricks.requested(keys)) |kind| self.requestTrick(kind);
+        }
         const air_before = self.air;
         const airtime_before = self.airtime;
         const ramp_before = self.ramp_trick;
         var landing: ?tricks.Result = null;
         if (self.air > 0) {
-            if (tricks.requested(keys)) |kind| self.sequence.request(kind, self.air);
             self.sequence.advance(@min(dt, self.air));
             self.air = @max(0, self.air - dt);
             if (self.air == 0) landing = self.sequence.result;
@@ -206,8 +213,9 @@ pub const Game = struct {
                     self.airtime = ramp_air;
                     self.ramp_trick = true;
                     self.sequence = tricks.Sequence.begin(true);
+                    self.animation_state.begin();
                     // A trick pressed on the takeoff frame also counts.
-                    if (tricks.requested(keys)) |kind| self.sequence.request(kind, self.air);
+                    if (tricks.requested(keys)) |kind| self.requestTrick(kind);
                 } else if (collision.isLow(object.kind)) {
                     const h = collision.obstacleHeight(object.kind, self.settings.boulder_scale, self.settings.stump_scale);
                     if (collision.clearsLow(h, remaining, airtime_before, ramp_before, ramp.height)) continue;
@@ -227,7 +235,10 @@ pub const Game = struct {
             }
         }
         if (landing) |result| {
-            if (!self.crashed and self.pending_low_hit == 0) self.events |= 2;
+            if (!self.crashed and self.pending_low_hit == 0) {
+                self.events |= 2;
+                if (self.air == 0) self.animation_state.land(result.points() > 0);
+            }
             if (!self.crashed and self.pending_low_hit == 0 and result.points() > 0) {
                 self.last_result = result;
                 self.last_points = result.points();
@@ -255,6 +266,13 @@ pub const Game = struct {
                 self.objects[index + 1] = pair[1];
             }
         }
+    }
+
+    fn requestTrick(self: *Game, kind: tricks.Trick) void {
+        const flight = physics.selectMove(.{ .remaining = self.air, .duration = self.airtime }, self.sequence, kind);
+        self.air = flight.remaining;
+        self.airtime = flight.duration;
+        self.sequence.request(kind, self.air);
     }
 
     pub fn activeObjects(self: *const Game) []const Object {
@@ -541,6 +559,7 @@ test "boulder jumps and ramps share all four trick inputs" {
         .{ .key = tricks.flip_key, .points = 1500 },
         .{ .key = tricks.grab_key, .points = 500 },
         .{ .key = tricks.double_spin_key, .points = 2000 },
+        .{ .key = tricks.combo_key, .points = 3000 },
     };
     for (cases) |entry| {
         var rock: Game = .{};
@@ -552,7 +571,7 @@ test "boulder jumps and ramps share all four trick inputs" {
         rock.update(0.01, jump | entry.key);
         launch.update(0.01, entry.key);
         try std.testing.expect(!rock.crashed and !launch.crashed);
-        for (0..100) |_| {
+        for (0..160) |_| {
             rock.update(0.01, 0);
             launch.update(0.01, 0);
         }

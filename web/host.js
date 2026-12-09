@@ -91,11 +91,12 @@ function rider_sprite(id, x, y, w, h, lean) {
   ctx.restore();
 }
 
-function trick_text(spins, flips, grabs, multiplier, points, ramp) {
+function trick_text(spins, flips, grabs, jumps, multiplier, points, ramp) {
   const labels = [];
   if (spins) labels.push(spins === 1 ? "360" : spins === 2 ? "720" : spins + " spins");
   if (flips) labels.push(flips === 1 ? "Backflip" : flips + " flips");
   if (grabs) labels.push(grabs === 1 ? "Grab" : grabs + " grabs");
+  if (jumps) labels.push("Double backflip to tail grab");
   if (ramp) labels.push("Air");
   const label = labels.join(" + ") + (multiplier > 1 ? " " + multiplier + "x" : "");
   ctx.textAlign = "center";
@@ -141,7 +142,7 @@ function drawMenu() {
   ctx.fillStyle="#7dd8ff"; ctx.font="bold 30px Arial"; ctx.fillText(screen==="help"?"HOW TO PLAY":"Press Enter or Space to start",400,300);
   ctx.fillStyle="#fff"; ctx.font="20px Arial";
   ctx.fillText("← → / A D: carve   ·   Space: jump",400,350);
-  ctx.fillText("Z: 360   X: flip   C: grab   V: 720",400,382);
+  ctx.fillText("Z: 360   X: flip   C: grab   V: 720   B: double flip + grab",400,382);
   ctx.fillText("Score points, then ride through the exit to advance.",400,414);
   ctx.fillText("P: pause   R: restart   F2: tune   F3: collision guides",400,446);
 }
@@ -226,7 +227,7 @@ async function start() {
     });
     for(const name of ["pointerup","pointercancel","lostpointercapture"]) button.addEventListener(name,event=>touchHeld.delete(event.pointerId));
   }
-  const recognized = new Set(["ArrowLeft","ArrowRight","KeyA","KeyD","KeyR","Space","KeyP","KeyZ","KeyX","KeyC","KeyV","Enter","Escape","F3"]);
+  const recognized = new Set(["ArrowLeft","ArrowRight","KeyA","KeyD","KeyR","Space","KeyP","KeyZ","KeyX","KeyC","KeyV","KeyB","Enter","Escape","F3"]);
   window.addEventListener("keydown", event => {
     if (event.code === "F2") {
       event.preventDefault();
@@ -252,6 +253,7 @@ async function start() {
       if (event.code === "KeyX") trick |= 64;
       if (event.code === "KeyC") trick |= 128;
       if (event.code === "KeyV") trick |= 256;
+      if (event.code === "KeyB") trick |= 512;
     }
   });
   window.addEventListener("keyup", event => keys.delete(event.code));
