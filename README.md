@@ -31,7 +31,7 @@ Left/right or A/D steer. Space jumps; ramps automatically launch a longer horizo
 
 ## Chase camera and ramp geometry
 
-The perspective camera in `src/camera.zig` models eye height, following distance, vertical field of view and pitch. Defaults are calibrated as a starting point from the side-by-side recording. Ramps are projected polygons with red borders, near-plane clipping and a raised launch lip; the atlas ramp is retained as reference only. Trees and other obstacles use explicit world dimensions rather than nominal pixel widths. See [visual reference](docs/VISUAL-REFERENCE.md) for measurements and remaining acceptance checks.
+The 800 x 600 logical Canvas matches the original 4:3 viewport. The perspective camera in `src/camera.zig` models eye height, following distance, vertical field of view and pitch. Defaults are calibrated as a starting point from the side-by-side recording. Ramps are projected polygons with red borders, near-plane clipping and a raised launch lip; the atlas ramp is retained as reference only. Trees and other obstacles use explicit world dimensions rather than nominal pixel widths. See [visual reference](docs/VISUAL-REFERENCE.md) for measurements and remaining acceptance checks.
 
 ## Trick scoring
 

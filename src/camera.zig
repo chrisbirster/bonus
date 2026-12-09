@@ -10,8 +10,8 @@ pub const Config = struct {
     vertical_fov_degrees: f32 = 69,
     pitch_degrees: f32 = 5,
     center_x: f32 = 400,
-    center_y: f32 = 300,
-    viewport_height: f32 = 550,
+    center_y: f32 = 347,
+    viewport_height: f32 = 600,
     lateral_units: f32 = 2.3,
     near: f32 = 0.20,
 };
@@ -86,8 +86,8 @@ test "default chase camera anchors board low and sees horizon" {
     const cam: Camera = .{};
     const board = cam.project(.{ .x = 0, .y = 0, .z = 0 }).?;
     try std.testing.expectApproxEqAbs(@as(f32, 400), board.x, 0.01);
-    try std.testing.expect(board.y > 480 and board.y < 500);
-    try std.testing.expect(cam.horizon() > 250 and cam.horizon() < 280);
+    try std.testing.expect(board.y > 550 and board.y < 565);
+    try std.testing.expect(cam.horizon() > 295 and cam.horizon() < 325);
     const head = cam.project(.{ .x = 0, .y = 1.5, .z = 0 }).?;
     try std.testing.expect(board.y - head.y > 200);
 }

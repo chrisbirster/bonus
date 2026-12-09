@@ -4,9 +4,9 @@ const camera = @import("camera.zig");
 const ramp = @import("render/ramp.zig");
 
 pub const width: f32 = 800;
-pub const height: f32 = 550;
-pub const horizon: f32 = 272;
-pub const ground: f32 = 480;
+pub const height: f32 = 600;
+pub const play_top: f32 = 58;
+pub const play_bottom: f32 = 558;
 pub const max_depth: f32 = 106;
 pub const row_count = 12;
 pub const row_spacing: f32 = 9;

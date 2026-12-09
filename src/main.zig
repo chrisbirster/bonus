@@ -41,6 +41,13 @@ fn drawObject(cam: camera.Camera, o: game.Object) void {
     }
 }
 
+fn drawNearLowObstacles(cam: camera.Camera) void {
+    if (state.air <= 0) return;
+    for (state.objects) |o| {
+        if (o.z < 0 and (o.kind == .ice or o.kind == .stump)) drawObject(cam, o);
+    }
+}
+
 fn drawRider(cam: camera.Camera) void {
     const floor = cam.project(.{ .x = state.x, .y = 0, .z = 0 }) orelse return;
     const elevation = state.riderElevation();
@@ -85,15 +92,20 @@ export fn render() void {
         const i = best orelse break;
         drawn[i] = true;
         const o = state.objects[i];
-        if (o.z < 0 and !rider_drawn and !(state.air > 0 and (o.kind == .ice or o.kind == .stump))) {
+        if (o.z < 0 and state.air > 0 and (o.kind == .ice or o.kind == .stump)) continue;
+        if (o.z < 0 and !rider_drawn) {
+            drawNearLowObstacles(cam);
             drawRider(cam);
             rider_drawn = true;
         }
         drawObject(cam, o);
     }
-    if (!rider_drawn) drawRider(cam);
+    if (!rider_drawn) {
+        drawNearLowObstacles(cam);
+        drawRider(cam);
+    }
     world_end();
-    rect(0, 500, game.width, 50, 0x0564ac);
+    rect(0, game.play_bottom, game.width, game.height - game.play_bottom, 0x0564ac);
     const level: u32 = if (state.score < 30000) 1 else if (state.score < 70000) 2 else if (state.score < 120000) 3 else if (state.score < 170000) 4 else if (state.score < 220000) 5 else 6;
     hud(state.score, level, @intFromBool(state.crashed), @intFromBool(state.paused));
     if (state.message_time > 0 and !state.crashed and !state.paused) {

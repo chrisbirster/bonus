@@ -26,7 +26,7 @@ function triangle(ax, ay, bx, by, cx, cy, rgb) {
 function world_begin(bank, horizonY) {
   ctx.save();
   ctx.beginPath();
-  ctx.rect(0, 0, 800, 500);
+  ctx.rect(0, 58, 800, 500);
   ctx.clip();
   ctx.translate(400, horizonY);
   ctx.rotate(bank);
@@ -95,27 +95,27 @@ function trick_text(spins, flips, grabs, multiplier, points, ramp) {
   ctx.textAlign = "center";
   ctx.fillStyle = "#e5211a";
   ctx.font = "bold 26px Arial, sans-serif";
-  ctx.fillText(label + ": " + points.toLocaleString("en-US"), 400, 94, 760);
+  ctx.fillText(label + ": " + points.toLocaleString("en-US"), 400, 137, 760);
 }
 
 function hud(score, level, crashed, paused) {
   const target = [30000,70000,120000,170000,220000,260000][level - 1] ?? 260000;
-  rect(0, 0, 800, 32, 0x1552a0);
+  rect(0, 0, 800, 58, 0x1552a0);
   ctx.textAlign = "left"; ctx.fillStyle = "#fff";
-  ctx.font = "18px Arial, sans-serif";
-  ctx.fillText("Score: " + score.toLocaleString("en-US"), 8, 23);
+  ctx.font = "23px Arial, sans-serif";
+  ctx.fillText("Score: " + score.toLocaleString("en-US"), 8, 37);
   ctx.textAlign = "center"; ctx.fillStyle = "#e5211a";
   ctx.font = "bold 30px Arial, sans-serif";
-  ctx.fillText("Level " + level, 400, 145);
-  ctx.font = "18px Arial, sans-serif"; ctx.fillStyle = "#fff";
-  ctx.textAlign = "left"; ctx.fillText("Level " + level, 10, 532);
+  ctx.fillText("Level " + level, 400, 245);
+  ctx.font = "22px Arial, sans-serif"; ctx.fillStyle = "#fff";
+  ctx.textAlign = "left"; ctx.fillText("Level " + level, 10, 586);
   ctx.textAlign = "center"; ctx.fillStyle = "#7dd8ff";
-  ctx.fillText("Exit at " + target.toLocaleString("en-US"), 400, 532);
+  ctx.fillText("Exit at " + target.toLocaleString("en-US"), 400, 586);
   if (crashed || paused) {
-    ctx.fillStyle = "#20272caa"; ctx.fillRect(0, 32, 800, 468);
+    ctx.fillStyle = "#20272caa"; ctx.fillRect(0, 58, 800, 500);
     ctx.fillStyle = "#fff"; ctx.font = "bold 32px Arial, sans-serif";
-    ctx.fillText(crashed ? "Wipeout!" : "Paused", 400, 230);
-    ctx.font = "20px Arial, sans-serif"; ctx.fillText(crashed ? "Press R to restart" : "Press P to resume", 400, 264);
+    ctx.fillText(crashed ? "Wipeout!" : "Paused", 400, 295);
+    ctx.font = "20px Arial, sans-serif"; ctx.fillText(crashed ? "Press R to restart" : "Press P to resume", 400, 330);
   }
 }
 
@@ -156,7 +156,7 @@ async function start() {
       }
       useAtlas(await loadImage(url, atlas.meta.size));
     } catch (error) { status.textContent = String(error); }
-    finally { URL.revokeObjectURL(url); }
+    finally { URL.revokeObjectURL(url); assetInput.blur(); }
   });
   const response = await fetch("./game.wasm");
   if (!response.ok) throw new Error("game.wasm missing; build Zig first");
@@ -168,9 +168,8 @@ async function start() {
   let reset = false, jump = false, pause = false, trick = 0;
   const recognized = new Set(["ArrowLeft","ArrowRight","KeyA","KeyD","KeyR","Space","KeyP","KeyZ","KeyX","KeyC","KeyV"]);
   window.addEventListener("keydown", event => {
-    if (!recognized.has(event.code) || (event.target instanceof HTMLInputElement && event.target.type !== "file")) return;
+    if (!recognized.has(event.code) || event.target instanceof HTMLInputElement) return;
     event.preventDefault();
-    if (event.target === assetInput) assetInput.blur();
     keys.add(event.code);
     if (!event.repeat) {
       if (event.code === "KeyR") reset = true;
