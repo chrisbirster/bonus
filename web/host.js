@@ -141,7 +141,7 @@ function drawMenu() {
   ctx.fillStyle="#7dd8ff"; ctx.font="bold 30px Arial"; ctx.fillText(screen==="help"?"HOW TO PLAY":"Press Enter or Space to start",400,300);
   ctx.fillStyle="#fff"; ctx.font="20px Arial";
   ctx.fillText("← → / A D: carve   ·   Space: jump",400,350);
-  ctx.fillText("Z: 360   X: flip   C: grab   V: 720 from ramps",400,382);
+  ctx.fillText("Z: 360   X: flip   C: grab   V: 720",400,382);
   ctx.fillText("Score points, then ride through the exit to advance.",400,414);
   ctx.fillText("P: pause   R: restart   F2: tune   F3: collision guides",400,446);
 }

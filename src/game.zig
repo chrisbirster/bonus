@@ -174,9 +174,7 @@ pub const Game = struct {
         const ramp_before = self.ramp_trick;
         var landing: ?tricks.Result = null;
         if (self.air > 0) {
-            if (tricks.requested(keys)) |kind| {
-                if (kind != .double_spin or self.ramp_trick) self.sequence.request(kind, self.air);
-            }
+            if (tricks.requested(keys)) |kind| self.sequence.request(kind, self.air);
             self.sequence.advance(@min(dt, self.air));
             self.air = @max(0, self.air - dt);
             if (self.air == 0) landing = self.sequence.result;
@@ -208,10 +206,14 @@ pub const Game = struct {
                     self.airtime = ramp_air;
                     self.ramp_trick = true;
                     self.sequence = tricks.Sequence.begin(true);
+                    // A trick pressed on the takeoff frame also counts.
+                    if (tricks.requested(keys)) |kind| self.sequence.request(kind, self.air);
                 } else if (collision.isLow(object.kind)) {
                     const h = collision.obstacleHeight(object.kind, self.settings.boulder_scale, self.settings.stump_scale);
                     if (collision.clearsLow(h, remaining, airtime_before, ramp_before, ramp.height)) continue;
-                    if (remaining == 0) {
+                    // A boulder is not an automatic launcher: Space must
+                    // have started a jump before contact. No post-hit recovery.
+                    if (object.kind == .stump and remaining == 0) {
                         if (self.pending_low_hit == 0) self.pending_low_hit = low_hit_grace;
                     } else {
                         self.crashed = true;
@@ -409,17 +411,29 @@ test "crash on landing cancels trick points" {
     try std.testing.expectEqual(@as(u32, 0), g.score);
 }
 
-test "late space clears boulder crossing and grace expires without jump" {
+test "grounded boulder contact ends run immediately and late jump cannot recover" {
     var g: Game = .{};
     for (&g.objects) |*o| o.x = 4;
+    g.score = 1500;
     g.objects[0] = .{ .kind = .ice, .x = 0, .z = 0.1 };
     g.update(0.016, 0);
+    try std.testing.expect(g.crashed and g.pending_low_hit == 0);
+    try std.testing.expect(g.events & 4 != 0);
+    const distance = g.distance;
+    g.update(0.016, jump);
+    try std.testing.expect(g.crashed and g.air == 0);
+    try std.testing.expectEqual(distance, g.distance);
+    g.update(0, restart);
+    try std.testing.expect(!g.crashed and g.score == 0 and g.progress.number == 1);
+}
+test "stump retains short late-jump grace" {
+    var g: Game = .{};
+    for (&g.objects) |*o| o.x = 4;
+    g.objects[0] = .{ .kind = .stump, .x = 0, .z = 0.1 };
+    g.update(0.016, 0);
     try std.testing.expect(!g.crashed and g.pending_low_hit > 0);
-    var no_jump = g;
     g.update(0.016, jump);
     try std.testing.expect(!g.crashed and g.air > 0 and g.pending_low_hit == 0);
-    for (0..5) |_| no_jump.update(0.016, 0);
-    try std.testing.expect(no_jump.crashed);
 }
 test "space immediately before a boulder clears contact" {
     var g: Game = .{};
@@ -519,4 +533,37 @@ test "jump buffer triggers on next grounded step" {
     try std.testing.expectEqual(@as(f32, 0), g.air);
     g.update(0.016, 0);
     try std.testing.expect(g.air > 0.6);
+}
+
+test "boulder jumps and ramps share all four trick inputs" {
+    const cases = [_]struct { key: u32, points: u32 }{
+        .{ .key = tricks.spin_key, .points = 1000 },
+        .{ .key = tricks.flip_key, .points = 1500 },
+        .{ .key = tricks.grab_key, .points = 500 },
+        .{ .key = tricks.double_spin_key, .points = 2000 },
+    };
+    for (cases) |entry| {
+        var rock: Game = .{};
+        var launch: Game = .{};
+        for (&rock.objects) |*o| o.x = 5;
+        for (&launch.objects) |*o| o.x = 5;
+        rock.objects[0] = .{ .kind = .ice, .x = 0, .z = 0.1 };
+        launch.objects[0] = .{ .kind = .ramp, .x = 0, .z = 0.1 };
+        rock.update(0.01, jump | entry.key);
+        launch.update(0.01, entry.key);
+        try std.testing.expect(!rock.crashed and !launch.crashed);
+        for (0..100) |_| {
+            rock.update(0.01, 0);
+            launch.update(0.01, 0);
+        }
+        try std.testing.expectEqual(entry.points, rock.score);
+        try std.testing.expectEqual(entry.points + 2500, launch.score);
+    }
+}
+test "steering around boulder does not require jump" {
+    var g: Game = .{};
+    for (&g.objects) |*o| o.x = 5;
+    g.objects[0] = .{ .kind = .ice, .x = 1, .z = 0.1 };
+    g.update(0.016, 0);
+    try std.testing.expect(!g.crashed and g.air == 0);
 }

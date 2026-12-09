@@ -50,3 +50,7 @@ Increase both rendered tree dimensions and stump dimensions by 50%, and both ice
 ## Gameplay implementation follow-up
 
 Implemented configurable height-aware clearance for boulders and stumps, swept tree trunk contact, buffered jumps, 120 Hz fixed simulation, seeded recycled course variation, six centered score-gated exits, local high scores, original synthesized effects, title/help/wipeout/completion screens, snow spray, crash pose rotation, keyboard and touch controls, and F3 collision guides. These are recreation choices; exact original scoring/exit behavior, dedicated tail-grab art, original audio and frame matching remain unverified. Preserve current tuning defaults and original canonical atlas. Native and real WASM tests are defined; actual build/browser acceptance is pending.
+
+### Original gameplay clarification from the player
+
+Boulder jumps and ramps support the same tricks. Grounded boulder contact ends the run; jumping after contact cannot rescue it. Shared trick requests now include 720 on normal jumps when time permits, and ramp takeoff-frame input is accepted. Existing ramp air bonus and the stump grace interval are retained as prototype choices, not confirmed original rules. No changes to field edges or scenery assets.
