@@ -3,6 +3,8 @@ const config = @import("config.zig");
 const tricks = @import("tricks.zig");
 const camera = @import("camera.zig");
 const ramp = @import("render/ramp.zig");
+const collision = @import("collision.zig");
+const level = @import("level.zig");
 
 pub const width: f32 = 800;
 pub const height: f32 = 600;
@@ -34,7 +36,7 @@ pub const downhill_speed: f32 = 18;
 pub const ramp_air: f32 = 0.85;
 pub const jump_air: f32 = 0.70;
 
-pub const Kind = enum { tree, small_tree, ice, stump, ramp };
+pub const Kind = collision.Kind;
 pub const Object = struct { kind: Kind, x: f32, z: f32 };
 // Stagger two objects per course segment rather than presenting rigid pairs.
 // Deterministic patterns keep ramps within reach and scenery on the flanks.
@@ -90,13 +92,16 @@ fn initialSerials() [max_rows]u32 {
 
 fn hitRadius(kind: Kind) f32 {
     return switch (kind) {
-        .tree => 0.23, .small_tree => 0.16, .ice => 0.19,
-        .stump => 0.10, .ramp => ramp.half_width,
+        .ramp => ramp.half_width,
+        else => collision.radius(kind),
     };
 }
 
 pub const Game = struct {
     settings: config.Settings = .{},
+    progress: level.Progress = .{},
+    jump_buffer: f32 = 0,
+    events: u32 = 0,
     x: f32 = 0,
     steer: f32 = 0,
     camera_x: f32 = 0,
@@ -124,15 +129,19 @@ pub const Game = struct {
             return;
         }
         if (keys & pause != 0 and !self.crashed) self.paused = !self.paused;
-        if (self.crashed or self.paused) return;
-        if (keys & jump != 0 and self.air == 0) {
+        if (self.crashed or self.paused or self.progress.completed) return;
+        const dt = std.math.clamp(dt_raw, 0, 0.05);
+        if (keys & jump != 0 and self.air > 0) self.jump_buffer = 0.10;
+        self.jump_buffer = @max(0, self.jump_buffer - dt);
+        if ((keys & jump != 0 or self.jump_buffer > 0) and self.air == 0) {
+            self.jump_buffer = 0;
+            self.events |= 1;
             self.air = self.settings.jump_duration;
             self.airtime = self.settings.jump_duration;
             self.ramp_trick = false;
             self.sequence = tricks.Sequence.begin(false);
             self.pending_low_hit = 0;
         }
-        const dt = std.math.clamp(dt_raw, 0, 0.05);
         const target: f32 = if (keys & left != 0 and keys & right == 0) -1 else if (keys & right != 0 and keys & left == 0) 1 else 0;
         const previous_x = self.x;
         self.steer += (target - self.steer) * (1 - @exp(-dt * steering_response));
@@ -145,12 +154,15 @@ pub const Game = struct {
             self.pending_low_hit = @max(0, self.pending_low_hit - dt);
             if (self.pending_low_hit == 0) {
                 self.crashed = true;
+                self.events |= 4;
                 return;
             }
         }
         self.bank += (self.steer * -self.settings.bankRadians() - self.bank) * @min(dt * 6, 1);
         self.message_time = @max(0, self.message_time - dt);
         const air_before = self.air;
+        const airtime_before = self.airtime;
+        const ramp_before = self.ramp_trick;
         var landing: ?tricks.Result = null;
         if (self.air > 0) {
             if (tricks.requested(keys)) |kind| {
@@ -165,33 +177,49 @@ pub const Game = struct {
         for (self.objects[0..self.settings.rows() * 2]) |*object| {
             const previous = object.z;
             object.z -= speed * dt;
+            if (self.progress.gate_active and @abs(previous - self.progress.gate_z) < 6 and @abs(object.x) < 1.15) object.x = if (object.x < 0) -1.6 else 1.6;
             if (previous > 0 and object.z <= 0) {
                 const contact_time = previous / speed;
                 const fraction = std.math.clamp(contact_time / @max(dt, 0.000001), 0, 1);
                 const contact_x = previous_x + (self.x - previous_x) * fraction;
                 if (@abs(object.x - contact_x) >= hitRadius(object.kind)) continue;
-                // Evaluate at the crossing, not just the end of the frame.
-                if (air_before > contact_time or self.air > 0) continue;
+                const remaining = @max(0, air_before - contact_time);
                 if (object.kind == .ramp) {
+                    if (remaining > 0 or self.air > 0) continue;
+                    self.events |= 1;
                     self.air = ramp_air;
                     self.airtime = ramp_air;
                     self.ramp_trick = true;
                     self.sequence = tricks.Sequence.begin(true);
-                } else if (object.kind == .ice or object.kind == .stump) {
-                    // Arcade forgiveness: a jump just after the contact frame
-                    // can still save the rider. Trees remain immediate hits.
-                    if (self.pending_low_hit == 0) self.pending_low_hit = low_hit_grace;
+                } else if (collision.isLow(object.kind)) {
+                    const h = collision.obstacleHeight(object.kind, self.settings.boulder_scale, self.settings.stump_scale);
+                    if (collision.clearsLow(h, remaining, airtime_before, ramp_before, ramp.height)) continue;
+                    if (remaining == 0) {
+                        if (self.pending_low_hit == 0) self.pending_low_hit = low_hit_grace;
+                    } else {
+                        self.crashed = true;
+                        self.events |= 4;
+                    }
                 } else {
+                    // A manual or ramp jump cannot clear a tree trunk.
                     self.crashed = true;
+                    self.events |= 4;
                 }
             }
         }
         if (landing) |result| {
+            if (!self.crashed and self.pending_low_hit == 0) self.events |= 2;
             if (!self.crashed and self.pending_low_hit == 0 and result.points() > 0) {
                 self.last_result = result;
                 self.last_points = result.points();
                 self.score +|= self.last_points;
+                self.events |= 8;
                 self.message_time = 1.8;
+            }
+        }
+        if (!self.crashed and self.pending_low_hit == 0) {
+            if (self.progress.advance(self.score, speed * dt, previous_x, self.x, dt)) {
+                self.events |= 16;
             }
         }
         self.constrainCamera();
@@ -232,7 +260,7 @@ pub const Game = struct {
 
     pub fn riderElevation(self: Game) f32 {
         if (self.air > 0) {
-            return self.jumpHeight() / 145 + if (self.ramp_trick) ramp.height * self.air / self.airtime else 0;
+            return collision.elevation(self.air, self.airtime, self.ramp_trick, ramp.height);
         }
         var lift: f32 = 0;
         for (self.activeObjects()) |o| if (o.kind == .ramp) {
@@ -451,4 +479,25 @@ test "density changes preserve score and spacing" {
         const objects = g.activeObjects();
         for (1..objects.len) |i| try std.testing.expect(objects[i].z > objects[i-1].z);
     }
+}
+
+test "tree cannot be jumped and low obstacle can be cleared at apex" {
+    var g: Game = .{};
+    for (&g.objects) |*o| o.x = 5;
+    g.air = 0.35;
+    g.objects[0] = .{ .kind = .ice, .x = 0, .z = 0.1 };
+    g.update(0.016, 0);
+    try std.testing.expect(!g.crashed and g.pending_low_hit == 0);
+    g.objects[0] = .{ .kind = .tree, .x = 0, .z = 0.1 };
+    g.update(0.016, 0);
+    try std.testing.expect(g.crashed);
+}
+test "jump buffer triggers on next grounded step" {
+    var g: Game = .{};
+    for (&g.objects) |*o| o.x = 5;
+    g.air = 0.01;
+    g.update(0.016, jump);
+    try std.testing.expectEqual(@as(f32, 0), g.air);
+    g.update(0.016, 0);
+    try std.testing.expect(g.air > 0.6);
 }

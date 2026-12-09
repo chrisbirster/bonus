@@ -99,24 +99,31 @@ function trick_text(spins, flips, grabs, multiplier, points, ramp) {
   ctx.fillText(label + ": " + points.toLocaleString("en-US"), 400, 137, 760);
 }
 
-function hud(score, level, crashed, paused) {
-  const target = [30000,70000,120000,170000,220000,260000][level - 1] ?? 260000;
+function gate_sign(x,y,w) {
+  const height = Math.max(2,w*0.22);
+  rect(x-w/2,y,w,height,0x1552a0);
+  ctx.fillStyle = "#fff"; ctx.textAlign = "center";
+  ctx.font = "bold " + Math.max(2,height*0.72) + "px Arial";
+  ctx.fillText("EXIT",x,y+height*0.78,w);
+}
+
+function hud(score, level, target, crashed, paused, gate, completed, banner) {
   rect(0, 0, 800, 58, 0x1552a0);
   ctx.textAlign = "left"; ctx.fillStyle = "#fff";
   ctx.font = "23px Arial, sans-serif";
   ctx.fillText("Score: " + score.toLocaleString("en-US"), 8, 37);
   ctx.textAlign = "center"; ctx.fillStyle = "#e5211a";
   ctx.font = "bold 30px Arial, sans-serif";
-  ctx.fillText("Level " + level, 400, 245);
+  if (banner || level === 1 && score === 0) ctx.fillText("Level " + level, 400, 245);
   ctx.font = "22px Arial, sans-serif"; ctx.fillStyle = "#fff";
   ctx.textAlign = "left"; ctx.fillText("Level " + level, 10, 586);
   ctx.textAlign = "center"; ctx.fillStyle = "#7dd8ff";
-  ctx.fillText("Exit at " + target.toLocaleString("en-US"), 400, 586);
-  if (crashed || paused) {
+  ctx.fillText(gate ? "EXIT OPEN — ride through the gate" : "Exit at " + target.toLocaleString("en-US"), 400, 586);
+  if (crashed || paused || completed) {
     ctx.fillStyle = "#20272caa"; ctx.fillRect(0, 58, 800, 500);
     ctx.fillStyle = "#fff"; ctx.font = "bold 32px Arial, sans-serif";
-    ctx.fillText(crashed ? "Wipeout!" : "Paused", 400, 295);
-    ctx.font = "20px Arial, sans-serif"; ctx.fillText(crashed ? "Press R to restart" : "Press P to resume", 400, 330);
+    ctx.fillText(completed ? "Mountain conquered!" : crashed ? "Wipeout!" : "Paused", 400, 295);
+    ctx.font = "20px Arial, sans-serif"; ctx.fillText(completed || crashed ? "Press R to restart" : "Press P to resume", 400, 330);
   }
 }
 
@@ -162,7 +169,7 @@ async function start() {
   const response = await fetch("./game.wasm");
   if (!response.ok) throw new Error("game.wasm missing; build Zig first");
   const { instance } = await WebAssembly.instantiate(await response.arrayBuffer(),
-    { env: { rect, world_begin, world_end, path_begin, path_point, path_fill, sprite, hud, trick_text, rider_sprite } });
+    { env: { rect, world_begin, world_end, path_begin, path_point, path_fill, sprite, hud, trick_text, rider_sprite, gate_sign } });
   const game = instance.exports;
   game.init();
   const keys = new Set();
