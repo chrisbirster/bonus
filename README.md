@@ -4,7 +4,7 @@ A small nostalgic snowboarding game written in Zig, compiled to freestanding Web
 
 ## Run locally
 
-Install Zig **0.14.1** and Node.js 22+ with npm. From the repository root:
+Install Zig **0.16.0** (the current local target; 0.14.1 is the original target) and Node.js 22+ with npm. From the repository root:
 
 ```sh
 npm run dev
@@ -17,7 +17,8 @@ Open http://localhost:6969. This builds the WASM module and starts the local dev
 | `npm run dev` | Build WASM and serve locally |
 | `npm run build` | Compile Zig to `web/game.wasm` |
 | `npm start` | Serve an existing build |
-| `npm test` | Run JavaScript checks and native Zig tests |
+| `npm test` | Run JavaScript, native Zig and WASM smoke tests |
+| `npm run test:wasm` | Build and exercise the real WASM binary in Node |
 | `npm run test:js` | Run JavaScript checks only |
 | `npm run test:zig` | Run native Zig tests only |
 
@@ -68,10 +69,12 @@ Completed rotations earn 1,000 points per full spin, flips 1,500, and generic gr
 
 ## Roadmap
 
+The main gameplay systems are implemented as a reconstruction, not a verified exact port. Remaining fidelity work: reference-frame and browser validation, authentic animation poses (including a dedicated tail grab), original scoring and exit rules, snow-aligned rock geometry, and original title/audio comparison. Tree collision uses swept trunk volumes; low obstacles intentionally retain a center-crossing clearance check and short grace window. Touch controls are available on coarse-pointer devices.
+
 1. Bootstrap WASM/Canvas ABI, atlas and playable technical slice.
 2. Initial reference-based mountain silhouette, camera banking, depth projection and denser course implemented; visual calibration remains.
 3. Calibrate rider pivots, steering animation, obstacle sizes and ramp geometry.
 4. Initial 360/720, flip, generic grab, queued combos and landing scoring implemented; visual and mechanical calibration remains.
 5. Reproduce level progression, scoring, HUD and menu; add regression tests and mobile controls.
 
-The first slice is not a faithful finished recreation. Build and browser verification are still required with the pinned Zig compiler.
+Native build and real-browser verification are required before release. Confirm rights to the source-derived graphics before publishing a hosted game.

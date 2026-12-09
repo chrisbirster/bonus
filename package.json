@@ -12,6 +12,7 @@
     "dev": "npm run build && npm start",
     "test:js": "node --check web/host.js && node --check web/tuning.js && node --check web/clock.js && node --check web/audio.js && node --check web/scores.js && node --check scripts/serve.mjs && node --test tests/*.test.mjs",
     "test:zig": "zig test src/game.zig",
-    "test": "npm run test:js && npm run test:zig"
+    "test": "npm run test:js && npm run test:zig && npm run test:wasm",
+    "test:wasm": "npm run build && node tests/wasm-smoke.mjs"
   }
 }

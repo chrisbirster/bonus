@@ -188,6 +188,13 @@ pub const Game = struct {
             object.z -= speed * dt;
             if (!object.enabled) continue;
             if (self.progress.gate_active and @abs(previous - self.progress.gate_z) < 6 and @abs(object.x) < 1.15) object.x = if (object.x < 0) -1.6 else 1.6;
+            if (object.kind == .tree or object.kind == .small_tree) {
+                if (collision.overlap(object.kind, previous_x - object.x, self.x - object.x, previous, object.z) != null) {
+                    self.crashed = true;
+                    self.events |= 4;
+                }
+                continue;
+            }
             if (previous > 0 and object.z <= 0) {
                 const contact_time = previous / speed;
                 const fraction = std.math.clamp(contact_time / @max(dt, 0.000001), 0, 1);

@@ -195,10 +195,12 @@ async function start() {
   let storage; try { storage=globalThis.localStorage; } catch {}
   best=loadBest(storage);
   const keys = new Set();
+  const touchHeld = new Map();
+  let clock;
   let reset = false, jump = false, pause = false, trick = 0;
-  function clearInput() { keys.clear(); reset = jump = pause = false; trick = 0; }
+  function clearInput() { keys.clear(); touchHeld.clear(); clock?.clearEdges(); reset = jump = pause = false; trick = 0; }
   const tuning = mountTuning(game,clearInput);
-  const clock = makeClock((dt,bits)=>game.update(dt,bits));
+  clock = makeClock((dt,bits)=>game.update(dt,bits));
   function begin() {
     audio.unlock(); clearInput(); game.update(0,4); clock.reset(); screen="playing"; canvas.focus();
   }
@@ -211,6 +213,19 @@ async function start() {
   sound.addEventListener("click",()=>{ audio.unlock(); muted=!muted; audio.setMuted(muted); sound.textContent=muted?"Sound off":"Sound on"; canvas.focus(); });
   document.getElementById("sound-volume").addEventListener("input",e=>audio.setVolume(e.target.value));
   canvas.addEventListener("pointerdown",()=>{audio.unlock(); if(screen!=="playing")begin(); else canvas.focus();});
+  for (const button of document.querySelectorAll("[data-game-key]")) {
+    button.addEventListener("pointerdown",event=>{
+      event.preventDefault(); audio.unlock();
+      if(screen!=="playing") { begin(); return; }
+      button.setPointerCapture(event.pointerId);
+      const bit=Number(button.dataset.gameKey);
+      if(bit===1||bit===2) touchHeld.set(event.pointerId,bit);
+      else if(bit===8) jump=true;
+      else if(bit===16) pause=true;
+      else trick|=bit;
+    });
+    for(const name of ["pointerup","pointercancel","lostpointercapture"]) button.addEventListener(name,event=>touchHeld.delete(event.pointerId));
+  }
   const recognized = new Set(["ArrowLeft","ArrowRight","KeyA","KeyD","KeyR","Space","KeyP","KeyZ","KeyX","KeyC","KeyV","Enter","Escape","F3"]);
   window.addEventListener("keydown", event => {
     if (event.code === "F2") {
@@ -244,7 +259,8 @@ async function start() {
   document.addEventListener("visibilitychange",()=>{clearInput();clock.reset();audio.riding(false);});
   function frame(now) {
     if(screen==="playing" && !document.hidden) {
-      const held=(keys.has("ArrowLeft")||keys.has("KeyA")?1:0)|(keys.has("ArrowRight")||keys.has("KeyD")?2:0);
+      let held=(keys.has("ArrowLeft")||keys.has("KeyA")?1:0)|(keys.has("ArrowRight")||keys.has("KeyD")?2:0);
+      for(const bit of touchHeld.values()) held|=bit;
       const edges=(reset?4:0)|(jump?8:0)|(pause?16:0)|trick;
       reset=jump=pause=false; trick=0;
       clock.tick(now,held,edges);

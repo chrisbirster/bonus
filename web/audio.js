@@ -32,7 +32,7 @@ export function createAudio() {
     unlock,
     setMuted(v) { muted=Boolean(v); if(master) master.gain.setTargetAtTime(muted?0:volume,context.currentTime,.02); },
     setVolume(v) { volume=Math.max(0,Math.min(1,Number(v)||0)); if(master) master.gain.setTargetAtTime(muted?0:volume,context.currentTime,.02); },
-    riding(active,steer=0) { if(!snow)return; snow.gain.setTargetAtTime(active?.045+Math.abs(steer)*.10:0,context.currentTime,.04); filter.frequency.setTargetAtTime(650+Math.abs(steer)*1000,context.currentTime,.06); },
+    riding(active,steer=0) { if(!snow)return; snow.gain.setTargetAtTime(active ? .045+Math.abs(steer)*.10 : 0,context.currentTime,.04); filter.frequency.setTargetAtTime(650+Math.abs(steer)*1000,context.currentTime,.06); },
     events(bits) {
       if(bits&1) tone(210,520,.14,.18,"triangle");
       if(bits&2) tone(110,45,.13,.24,"triangle");

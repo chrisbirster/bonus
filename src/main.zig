@@ -135,6 +135,12 @@ fn drawDebug(cam: camera.Camera) void {
         const a = cam.project(.{ .x = o.x - radius, .y = 0, .z = o.z }) orelse continue;
         const b = cam.project(.{ .x = o.x + radius, .y = 0, .z = o.z }) orelse continue;
         rect(a.x, a.y - 2, b.x - a.x, 4, 0xe5211a);
+        if (o.kind == .tree or o.kind == .small_tree) {
+            const front = cam.project(.{ .x = o.x, .y = 0, .z = o.z - collision.depthRadius(o.kind) }) orelse continue;
+            const back = cam.project(.{ .x = o.x, .y = 0, .z = o.z + collision.depthRadius(o.kind) }) orelse continue;
+            rect(a.x, back.y, 2, front.y - back.y, 0xe5211a);
+            rect(b.x, back.y, 2, front.y - back.y, 0xe5211a);
+        }
         if (collision.isLow(o.kind)) {
             const top = cam.project(.{ .x = o.x, .y = collision.obstacleHeight(o.kind, state.settings.boulder_scale, state.settings.stump_scale), .z = o.z }) orelse continue;
             rect(top.x - 2, top.y, 4, a.y - top.y, 0x1552a0);

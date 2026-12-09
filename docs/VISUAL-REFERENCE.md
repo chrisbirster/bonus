@@ -46,3 +46,7 @@ Increase lateral bounds to ±2.2, steering speed to 3.1, steering response to 20
 ### Larger scenery and stronger banking — playtest adjustment
 
 Increase both rendered tree dimensions and stump dimensions by 50%, and both ice/boulder dimensions by 75%, relative to the immediately preceding build. Double maximum world bank from 0.15 to 0.30 radians (about 8.6 to 17.2 degrees). Preserve the existing bank response, HUD, camera distance, widened playable field, object density, downhill speed, jump behavior and collision radii. Keeping collision radii unchanged deliberately avoids making the game harder while visual proportions are tuned. Browser visual acceptance remains pending.
+
+## Gameplay implementation follow-up
+
+Implemented configurable height-aware clearance for boulders and stumps, swept tree trunk contact, buffered jumps, 120 Hz fixed simulation, seeded recycled course variation, six centered score-gated exits, local high scores, original synthesized effects, title/help/wipeout/completion screens, snow spray, crash pose rotation, keyboard and touch controls, and F3 collision guides. These are recreation choices; exact original scoring/exit behavior, dedicated tail-grab art, original audio and frame matching remain unverified. Preserve current tuning defaults and original canonical atlas. Native and real WASM tests are defined; actual build/browser acceptance is pending.
