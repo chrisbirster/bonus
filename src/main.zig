@@ -35,8 +35,8 @@ fn drawObject(cam: camera.Camera, o: game.Object) void {
     switch (o.kind) {
         .tree => billboard(cam, .tree_large, o.x, o.z, 2.1275, 2.024),
         .small_tree => billboard(cam, .tree_small, o.x, o.z, 1.0925, 1.127),
-        .ice => billboard(cam, .ice_mound, o.x, o.z, 1.28, 0.34),
-        .stump => billboard(cam, .stump, o.x, o.z, 0.68, 0.37),
+        .ice => billboard(cam, .ice_mound, o.x, o.z, 1.0, 0.265),
+        .stump => billboard(cam, .stump, o.x, o.z, 0.52, 0.283),
         .ramp => ramp.draw(cam, o.x, o.z),
     }
 }
@@ -48,7 +48,7 @@ fn drawRider(cam: camera.Camera) void {
     const head = cam.project(.{ .x = state.x, .y = elevation + 1.5, .z = 0 }) orelse return;
     const shadow_scale = @max(0.55, 1 - elevation * 0.30);
     sprite(@intFromEnum(Sprite.shadow), floor.x, floor.y - 5, floor.pixels_per_unit * 0.95 * shadow_scale, floor.pixels_per_unit * 0.18 * shadow_scale);
-    const riding: Sprite = if (state.steer < -0.22) .ride_left else if (state.steer > 0.72) .ride_hard_right else if (state.steer > 0.22) .ride_right else .ride_center;
+    const riding: Sprite = if (state.steer < -0.22) .ride_left else if (state.steer > 0.92) .ride_hard_right else if (state.steer > 0.22) .ride_right else .ride_center;
     const trick_pose = if (state.air > 0) state.sequence.pose() else null;
     const id = trick_pose orelse @intFromEnum(riding);
     // Keep standing poses at a consistent height; crouched and inverted
@@ -85,7 +85,7 @@ export fn render() void {
         const i = best orelse break;
         drawn[i] = true;
         const o = state.objects[i];
-        if (o.z < 0 and !rider_drawn) {
+        if (o.z < 0 and !rider_drawn and !(state.air > 0 and (o.kind == .ice or o.kind == .stump))) {
             drawRider(cam);
             rider_drawn = true;
         }
@@ -139,6 +139,6 @@ fn drawTerrain(camera_x: f32, y_shift: f32) void {
         .{ .x = 723, .y = 200 }, .{ .x = 771, .y = 172 },
         .{ .x = 800, .y = 163 }, .{ .x = 1040, .y = 85 },
     };
-    silhouette(&mountains, -camera_x * 22, y_shift, 0x80bfc6);
-    silhouette(&valley, -camera_x * 38, y_shift, 0xeef7fe);
+    silhouette(&mountains, -camera_x * 40, y_shift, 0x80bfc6);
+    silhouette(&valley, -camera_x * 70, y_shift, 0xeef7fe);
 }

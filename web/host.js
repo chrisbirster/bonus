@@ -168,8 +168,10 @@ async function start() {
   let reset = false, jump = false, pause = false, trick = 0;
   const recognized = new Set(["ArrowLeft","ArrowRight","KeyA","KeyD","KeyR","Space","KeyP","KeyZ","KeyX","KeyC","KeyV"]);
   window.addEventListener("keydown", event => {
-    if (!recognized.has(event.code) || event.target instanceof HTMLInputElement) return;
-    event.preventDefault(); keys.add(event.code);
+    if (!recognized.has(event.code) || (event.target instanceof HTMLInputElement && event.target.type !== "file")) return;
+    event.preventDefault();
+    if (event.target === assetInput) assetInput.blur();
+    keys.add(event.code);
     if (!event.repeat) {
       if (event.code === "KeyR") reset = true;
       if (event.code === "Space") jump = true;

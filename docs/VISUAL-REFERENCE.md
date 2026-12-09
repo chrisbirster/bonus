@@ -28,3 +28,9 @@ Ramp lip height 0.35, length 1.5, lateral half-width 0.23 in gameplay coordinate
 - [ ] Improve natural obstacle distribution and ground-aligned rock rendering.
 - [ ] Add interactive camera tuning, fixed-step simulation and frame-rate acceptance checks.
 - [ ] Run Zig tests, build WASM and play through ramps on left/center/right.
+
+## December 9 comparison — width, steering and obstacle proportions
+
+The 38.999-second recording is 3820 x 2088 at 60 fps. Thirteen samples at roughly three-second intervals were inspected. In the resized 1200 x 656 frame around 1.5 s, the original player occupies x~390–530 of a ~536-pixel-wide game view, while the local player occupies x~850–949 of a ~538-pixel-wide view. At approximately 15–17 s, the original has a wider apparent distribution of obstacles and the local scene shows prominent near stumps/ice. These are different runs and poses, not synchronized physical measurements. Wipeout is visible multiple times in the local run; exact keypress timing cannot be recovered from the video.
+
+Tuning pass: lateral bounds ±1.4 (formerly ±1), steering speed 2.35 (1.45), response 18 (10), camera follow 0.64 (0.88), staggered object depths, 1.55x scenery spread, 9-unit segments (6), and smaller ice/stump dimensions. Retain the previous larger trees and chase-camera optical parameters. Normal jump 0.70 s (0.55), peak 85/145 units (70/145), and a 75 ms low-obstacle input grace interval. The timing is an arcade accessibility choice, not original measured mechanics. Full height-aware collision remains deferred. Test against new local gameplay before further tuning.
