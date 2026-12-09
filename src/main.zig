@@ -3,6 +3,7 @@ const config = @import("config.zig");
 const camera = @import("camera.zig");
 const ramp = @import("render/ramp.zig");
 const level = @import("level.zig");
+const collision = @import("collision.zig");
 
 // The browser provides these primitives. Zig controls all drawing decisions.
 extern "env" fn rect(x: f32, y: f32, w: f32, h: f32, rgb: u32) void;
@@ -24,7 +25,7 @@ const Sprite = enum(u32) {
     ride_hard_right = 3, grab_back = 4, grab_front = 5,
     grab_side_left = 6, grab_side_right = 7,
     flip_overhead = 8, flip_inverted = 9, flip_diagonal = 10, flip_board_base = 11,
-    tree_large = 12, tree_small = 13, ice_mound = 14, stump = 15, ramp = 16, shadow = 17,
+    tree_large = 12, tree_small = 13, ice_mound = 14, stump = 15, ramp = 16, shadow = 17, snow_spray = 18,
 };
 
 fn billboard(cam: camera.Camera, id: Sprite, x: f32, z: f32, w: f32, h: f32) void {
@@ -34,7 +35,7 @@ fn billboard(cam: camera.Camera, id: Sprite, x: f32, z: f32, w: f32, h: f32) voi
 }
 
 fn drawObject(cam: camera.Camera, o: game.Object) void {
-    if (o.z < -2 or o.z > game.max_depth) return;
+    if (!o.enabled or o.z < -2 or o.z > game.max_depth) return;
     switch (o.kind) {
         .tree => billboard(cam, .tree_large, o.x, o.z, 2.1275 * state.settings.tree_scale, 2.024 * state.settings.tree_scale),
         .small_tree => billboard(cam, .tree_small, o.x, o.z, 1.0925 * state.settings.tree_scale, 1.127 * state.settings.tree_scale),
@@ -58,6 +59,10 @@ fn drawRider(cam: camera.Camera) void {
     const head = cam.project(.{ .x = state.x, .y = elevation + 1.5, .z = 0 }) orelse return;
     const shadow_scale = @max(0.55, 1 - elevation * 0.30);
     sprite(@intFromEnum(Sprite.shadow), floor.x, floor.y - 5, floor.pixels_per_unit * 0.95 * shadow_scale, floor.pixels_per_unit * 0.18 * shadow_scale);
+    if (state.air <= 0 and !state.crashed and @abs(state.steer) > 0.15) {
+        const spray = @abs(state.steer);
+        sprite(@intFromEnum(Sprite.snow_spray), floor.x - state.steer * 32, floor.y - 2, floor.pixels_per_unit * (0.45 + spray * 0.8), floor.pixels_per_unit * 0.12);
+    }
     const riding: Sprite = if (state.steer < -0.22) .ride_left else if (state.steer > 0.92) .ride_hard_right else if (state.steer > 0.22) .ride_right else .ride_center;
     const trick_pose = if (state.air > 0) state.sequence.pose() else null;
     const id = trick_pose orelse @intFromEnum(riding);
@@ -66,7 +71,8 @@ fn drawRider(cam: camera.Camera) void {
     const relative_height: f32 = if (trick_pose != null) switch (id) {
         4, 5, 6, 7 => 0.61, 8 => 0.75, 9 => 1.02, 10 => 1.18, 11 => 0.78, else => 1,
     } else 1;
-    rider_sprite(id, board.x, board.y, 0, (board.y - head.y) * relative_height, if (trick_pose != null) 0 else state.steer * 0.06);
+    const lean: f32 = if (state.crashed) state.crash_time * 3.2 else if (trick_pose != null) 0 else state.steer * 0.06;
+    rider_sprite(id, board.x, board.y, 0, (board.y - head.y) * relative_height, lean);
 }
 
 export fn init() void {
@@ -97,6 +103,14 @@ export fn take_events() u32 {
     return events;
 }
 
+export fn toggle_debug() u32 {
+    state.debug_draw = !state.debug_draw;
+    return @intFromBool(state.debug_draw);
+}
+export fn is_riding() u32 {
+    return @intFromBool(!state.crashed and !state.paused and !state.progress.completed and state.air <= 0);
+}
+export fn get_steer() f32 { return state.steer; }
 export fn get_score() u32 { return state.score; }
 export fn is_finished() u32 { return @intFromBool(state.crashed or state.progress.completed); }
 
@@ -111,6 +125,21 @@ fn drawGate(cam: camera.Camera) void {
     rect(left.x - pole / 2, lt.y, pole, left.y - lt.y, 0x1552a0);
     rect(right.x - pole / 2, rt.y, pole, right.y - rt.y, 0x1552a0);
     gate_sign((lt.x + rt.x) / 2, lt.y, rt.x - lt.x);
+}
+
+fn drawDebug(cam: camera.Camera) void {
+    if (!state.debug_draw) return;
+    for (state.activeObjects()) |o| {
+        if (!o.enabled or o.z < -2 or o.z > game.max_depth) continue;
+        const radius = if (o.kind == .ramp) ramp.half_width else collision.radius(o.kind);
+        const a = cam.project(.{ .x = o.x - radius, .y = 0, .z = o.z }) orelse continue;
+        const b = cam.project(.{ .x = o.x + radius, .y = 0, .z = o.z }) orelse continue;
+        rect(a.x, a.y - 2, b.x - a.x, 4, 0xe5211a);
+        if (collision.isLow(o.kind)) {
+            const top = cam.project(.{ .x = o.x, .y = collision.obstacleHeight(o.kind, state.settings.boulder_scale, state.settings.stump_scale), .z = o.z }) orelse continue;
+            rect(top.x - 2, top.y, 4, a.y - top.y, 0x1552a0);
+        }
+    }
 }
 
 export fn render() void {
@@ -150,6 +179,7 @@ export fn render() void {
         drawNearLowObstacles(cam);
         drawRider(cam);
     }
+    drawDebug(cam);
     world_end();
     rect(0, game.play_bottom, game.width, game.height - game.play_bottom, 0x0564ac);
     hud(state.score, state.progress.number, state.progress.target(), @intFromBool(state.crashed), @intFromBool(state.paused), @intFromBool(state.progress.gate_active), @intFromBool(state.progress.completed), @intFromBool(state.progress.banner_time > 0));

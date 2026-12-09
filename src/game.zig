@@ -5,6 +5,7 @@ const camera = @import("camera.zig");
 const ramp = @import("render/ramp.zig");
 const collision = @import("collision.zig");
 const level = @import("level.zig");
+const course = @import("course.zig");
 
 pub const width: f32 = 800;
 pub const height: f32 = 600;
@@ -37,7 +38,7 @@ pub const ramp_air: f32 = 0.85;
 pub const jump_air: f32 = 0.70;
 
 pub const Kind = collision.Kind;
-pub const Object = struct { kind: Kind, x: f32, z: f32 };
+pub const Object = course.Object;
 // Stagger two objects per course segment rather than presenting rigid pairs.
 // Deterministic patterns keep ramps within reach and scenery on the flanks.
 fn rowPair(serial: u32, z: f32, spacing: f32) [2]Object {
@@ -100,6 +101,8 @@ fn hitRadius(kind: Kind) f32 {
 pub const Game = struct {
     settings: config.Settings = .{},
     progress: level.Progress = .{},
+    debug_draw: bool = false,
+    crash_time: f32 = 0,
     jump_buffer: f32 = 0,
     events: u32 = 0,
     x: f32 = 0,
@@ -124,12 +127,18 @@ pub const Game = struct {
     pub fn update(self: *Game, dt_raw: f32, keys: u32) void {
         if (keys & restart != 0) {
             const settings = self.settings;
+            const debug_draw = self.debug_draw;
             self.* = .{};
+            self.debug_draw = debug_draw;
             self.applySettings(settings);
             return;
         }
         if (keys & pause != 0 and !self.crashed) self.paused = !self.paused;
-        if (self.crashed or self.paused or self.progress.completed) return;
+        if (self.crashed) {
+            self.crash_time = @min(0.4, self.crash_time + std.math.clamp(dt_raw, 0, 0.05));
+            return;
+        }
+        if (self.paused or self.progress.completed) return;
         const dt = std.math.clamp(dt_raw, 0, 0.05);
         if (keys & jump != 0 and self.air > 0) self.jump_buffer = 0.10;
         self.jump_buffer = @max(0, self.jump_buffer - dt);
@@ -177,6 +186,7 @@ pub const Game = struct {
         for (self.objects[0..self.settings.rows() * 2]) |*object| {
             const previous = object.z;
             object.z -= speed * dt;
+            if (!object.enabled) continue;
             if (self.progress.gate_active and @abs(previous - self.progress.gate_z) < 6 and @abs(object.x) < 1.15) object.x = if (object.x < 0) -1.6 else 1.6;
             if (previous > 0 and object.z <= 0) {
                 const contact_time = previous / speed;
@@ -229,7 +239,9 @@ pub const Game = struct {
             if (@max(self.objects[index].z, self.objects[index + 1].z) < -2) {
                 const z = self.objects[index].z + course_length;
                 self.row_serials[i] +%= @intCast(self.settings.rows());
-                const pair = rowPair(self.row_serials[i], z, course_length / @as(f32, @floatFromInt(self.settings.rows())));
+                const spacing = course_length / @as(f32, @floatFromInt(self.settings.rows()));
+                const base = rowPair(self.row_serials[i], z, spacing);
+                const pair = course.vary(base, self.row_serials[i], self.progress.number, self.settings.field_width / 2, spacing);
                 self.objects[index] = pair[0];
                 self.objects[index + 1] = pair[1];
             }
@@ -263,7 +275,7 @@ pub const Game = struct {
             return collision.elevation(self.air, self.airtime, self.ramp_trick, ramp.height);
         }
         var lift: f32 = 0;
-        for (self.activeObjects()) |o| if (o.kind == .ramp) {
+        for (self.activeObjects()) |o| if (o.enabled and o.kind == .ramp) {
             lift = @max(lift, ramp.lift(self.x, o.x, o.z));
         };
         return lift;

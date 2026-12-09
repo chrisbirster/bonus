@@ -1,6 +1,9 @@
 // A minimal browser host inspired by the architecture of zozlib.js.
 // The WASM module decides what and where to draw; this file supplies browser APIs.
 import { mountTuning } from "./tuning.js";
+import { makeClock } from "./clock.js";
+import { createAudio } from "./audio.js";
+import { loadBest, saveBest } from "./scores.js";
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 if (!ctx) throw new Error("Canvas 2D unavailable");
@@ -9,6 +12,8 @@ const status = document.getElementById("status");
 const assetInput = document.getElementById("asset");
 let image = null;
 let frames = [];
+let best = 0;
+let screen = "title";
 const color = rgb => "#" + (rgb >>> 0).toString(16).padStart(6, "0");
 
 function rect(x, y, w, h, rgb) {
@@ -112,6 +117,7 @@ function hud(score, level, target, crashed, paused, gate, completed, banner) {
   ctx.textAlign = "left"; ctx.fillStyle = "#fff";
   ctx.font = "23px Arial, sans-serif";
   ctx.fillText("Score: " + score.toLocaleString("en-US"), 8, 37);
+  ctx.textAlign = "right"; ctx.fillText("Best: " + best.toLocaleString("en-US"), 792, 37);
   ctx.textAlign = "center"; ctx.fillStyle = "#e5211a";
   ctx.font = "bold 30px Arial, sans-serif";
   if (banner || level === 1 && score === 0) ctx.fillText("Level " + level, 400, 245);
@@ -123,8 +129,21 @@ function hud(score, level, target, crashed, paused, gate, completed, banner) {
     ctx.fillStyle = "#20272caa"; ctx.fillRect(0, 58, 800, 500);
     ctx.fillStyle = "#fff"; ctx.font = "bold 32px Arial, sans-serif";
     ctx.fillText(completed ? "Mountain conquered!" : crashed ? "Wipeout!" : "Paused", 400, 295);
-    ctx.font = "20px Arial, sans-serif"; ctx.fillText(completed || crashed ? "Press R to restart" : "Press P to resume", 400, 330);
+    ctx.font = "20px Arial, sans-serif"; ctx.fillText(completed || crashed ? "R: restart · Esc: menu" : "P: resume · Esc: menu", 400, 330);
   }
+}
+
+function drawMenu() {
+  ctx.fillStyle="#102944df"; ctx.fillRect(0,58,800,500);
+  ctx.textAlign="center"; ctx.fillStyle="#fff";
+  ctx.font="bold 52px Arial"; ctx.fillText("XTREME SNOWBOARDING",400,185,760);
+  ctx.font="22px Arial"; ctx.fillText("Best score: "+best.toLocaleString("en-US"),400,236);
+  ctx.fillStyle="#7dd8ff"; ctx.font="bold 30px Arial"; ctx.fillText(screen==="help"?"HOW TO PLAY":"Press Enter or Space to start",400,300);
+  ctx.fillStyle="#fff"; ctx.font="20px Arial";
+  ctx.fillText("← → / A D: carve   ·   Space: jump",400,350);
+  ctx.fillText("Z: 360   X: flip   C: grab   V: 720 from ramps",400,382);
+  ctx.fillText("Score points, then ride through the exit to advance.",400,414);
+  ctx.fillText("P: pause   R: restart   F2: tune   F3: collision guides",400,446);
 }
 
 async function loadImage(url, expectedSize) {
@@ -172,11 +191,27 @@ async function start() {
     { env: { rect, world_begin, world_end, path_begin, path_point, path_fill, sprite, hud, trick_text, rider_sprite, gate_sign } });
   const game = instance.exports;
   game.init();
+  const audio = createAudio();
+  let storage; try { storage=globalThis.localStorage; } catch {}
+  best=loadBest(storage);
   const keys = new Set();
   let reset = false, jump = false, pause = false, trick = 0;
   function clearInput() { keys.clear(); reset = jump = pause = false; trick = 0; }
   const tuning = mountTuning(game,clearInput);
-  const recognized = new Set(["ArrowLeft","ArrowRight","KeyA","KeyD","KeyR","Space","KeyP","KeyZ","KeyX","KeyC","KeyV"]);
+  const clock = makeClock((dt,bits)=>game.update(dt,bits));
+  function begin() {
+    audio.unlock(); clearInput(); game.update(0,4); clock.reset(); screen="playing"; canvas.focus();
+  }
+  function menu(mode="title") { clearInput(); clock.reset(); screen=mode; audio.riding(false); canvas.focus(); }
+  document.getElementById("play-game").addEventListener("click",begin);
+  document.getElementById("help-game").addEventListener("click",()=>menu("help"));
+  document.getElementById("menu-game").addEventListener("click",()=>menu());
+  const sound=document.getElementById("sound-toggle");
+  let muted=false;
+  sound.addEventListener("click",()=>{ audio.unlock(); muted=!muted; audio.setMuted(muted); sound.textContent=muted?"Sound off":"Sound on"; canvas.focus(); });
+  document.getElementById("sound-volume").addEventListener("input",e=>audio.setVolume(e.target.value));
+  canvas.addEventListener("pointerdown",()=>{audio.unlock(); if(screen!=="playing")begin(); else canvas.focus();});
+  const recognized = new Set(["ArrowLeft","ArrowRight","KeyA","KeyD","KeyR","Space","KeyP","KeyZ","KeyX","KeyC","KeyV","Enter","Escape","F3"]);
   window.addEventListener("keydown", event => {
     if (event.code === "F2") {
       event.preventDefault();
@@ -185,6 +220,14 @@ async function start() {
     }
     if (!recognized.has(event.code) || tuning.contains(event.target) || event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement) return;
     event.preventDefault();
+    audio.unlock();
+    if(event.code==="Escape" && !event.repeat) { menu(); return; }
+    if(event.code==="F3" && !event.repeat) { game.toggle_debug(); return; }
+    if(screen!=="playing") {
+      if(!event.repeat && (event.code==="Space"||event.code==="Enter"||event.code==="KeyR")) begin();
+      return;
+    }
+    if(event.code==="Enter" && game.is_finished() && !event.repeat) { begin(); return; }
     keys.add(event.code);
     if (!event.repeat) {
       if (event.code === "KeyR") reset = true;
@@ -197,16 +240,20 @@ async function start() {
     }
   });
   window.addEventListener("keyup", event => keys.delete(event.code));
-  window.addEventListener("blur", clearInput);
-  let previous;
+  window.addEventListener("blur", () => {clearInput();clock.reset();audio.riding(false);});
+  document.addEventListener("visibilitychange",()=>{clearInput();clock.reset();audio.riding(false);});
   function frame(now) {
-    const dt = previous === undefined ? 0 : Math.min((now - previous) / 1000, 0.05);
-    previous = now;
-    const bits = (keys.has("ArrowLeft") || keys.has("KeyA") ? 1 : 0)
-      | (keys.has("ArrowRight") || keys.has("KeyD") ? 2 : 0) | (reset ? 4 : 0) | (jump ? 8 : 0) | (pause ? 16 : 0) | trick;
-    reset = jump = pause = false; trick = 0;
-    game.update(dt, bits);
+    if(screen==="playing" && !document.hidden) {
+      const held=(keys.has("ArrowLeft")||keys.has("KeyA")?1:0)|(keys.has("ArrowRight")||keys.has("KeyD")?2:0);
+      const edges=(reset?4:0)|(jump?8:0)|(pause?16:0)|trick;
+      reset=jump=pause=false; trick=0;
+      clock.tick(now,held,edges);
+      audio.events(game.take_events());
+      audio.riding(Boolean(game.is_riding()),game.get_steer());
+      best=saveBest(storage,best,game.get_score()>>>0);
+    }
     game.render();
+    if(screen!=="playing") drawMenu();
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
