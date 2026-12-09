@@ -1,5 +1,6 @@
 // A minimal browser host inspired by the architecture of zozlib.js.
 // The WASM module decides what and where to draw; this file supplies browser APIs.
+import { mountTuning } from "./tuning.js";
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 if (!ctx) throw new Error("Canvas 2D unavailable");
@@ -166,9 +167,16 @@ async function start() {
   game.init();
   const keys = new Set();
   let reset = false, jump = false, pause = false, trick = 0;
+  function clearInput() { keys.clear(); reset = jump = pause = false; trick = 0; }
+  const tuning = mountTuning(game,clearInput);
   const recognized = new Set(["ArrowLeft","ArrowRight","KeyA","KeyD","KeyR","Space","KeyP","KeyZ","KeyX","KeyC","KeyV"]);
   window.addEventListener("keydown", event => {
-    if (!recognized.has(event.code) || event.target instanceof HTMLInputElement) return;
+    if (event.code === "F2") {
+      event.preventDefault();
+      if (!event.repeat) tuning.toggle();
+      return;
+    }
+    if (!recognized.has(event.code) || tuning.contains(event.target) || event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement) return;
     event.preventDefault();
     keys.add(event.code);
     if (!event.repeat) {
@@ -182,7 +190,7 @@ async function start() {
     }
   });
   window.addEventListener("keyup", event => keys.delete(event.code));
-  window.addEventListener("blur", () => { keys.clear(); reset = jump = pause = false; trick = 0; });
+  window.addEventListener("blur", clearInput);
   let previous;
   function frame(now) {
     const dt = previous === undefined ? 0 : Math.min((now - previous) / 1000, 0.05);

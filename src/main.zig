@@ -1,4 +1,6 @@
 const game = @import("game.zig");
+const config = @import("config.zig");
+const std = @import("std");
 const camera = @import("camera.zig");
 const ramp = @import("render/ramp.zig");
 
@@ -33,17 +35,17 @@ fn billboard(cam: camera.Camera, id: Sprite, x: f32, z: f32, w: f32, h: f32) voi
 fn drawObject(cam: camera.Camera, o: game.Object) void {
     if (o.z < -2 or o.z > game.max_depth) return;
     switch (o.kind) {
-        .tree => billboard(cam, .tree_large, o.x, o.z, 3.19125, 3.036),
-        .small_tree => billboard(cam, .tree_small, o.x, o.z, 1.63875, 1.6905),
-        .ice => billboard(cam, .ice_mound, o.x, o.z, 1.75, 0.46375),
-        .stump => billboard(cam, .stump, o.x, o.z, 0.78, 0.4245),
+        .tree => billboard(cam, .tree_large, o.x, o.z, 2.1275 * state.settings.tree_scale, 2.024 * state.settings.tree_scale),
+        .small_tree => billboard(cam, .tree_small, o.x, o.z, 1.0925 * state.settings.tree_scale, 1.127 * state.settings.tree_scale),
+        .ice => billboard(cam, .ice_mound, o.x, o.z, 1.0 * state.settings.boulder_scale, 0.265 * state.settings.boulder_scale),
+        .stump => billboard(cam, .stump, o.x, o.z, 0.52 * state.settings.stump_scale, 0.283 * state.settings.stump_scale),
         .ramp => ramp.draw(cam, o.x, o.z),
     }
 }
 
 fn drawNearLowObstacles(cam: camera.Camera) void {
     if (state.air <= 0) return;
-    for (state.objects) |o| {
+    for (state.activeObjects()) |o| {
         if (o.z < 0 and (o.kind == .ice or o.kind == .stump)) drawObject(cam, o);
     }
 }
@@ -70,6 +72,20 @@ export fn init() void {
     state = .{};
 }
 
+export fn get_tuning(id: u32) f32 {
+    const key = std.meta.intToEnum(config.Key, id) catch return 0;
+    return state.settings.get(key);
+}
+export fn set_tuning(id: u32, value: f32) f32 {
+    const key = std.meta.intToEnum(config.Key, id) catch return 0;
+    var settings = state.settings;
+    settings.set(key, value);
+    state.applySettings(settings);
+    return state.settings.get(key);
+}
+export fn reset_tuning() void {
+    state.applySettings(.{});
+}
 export fn update(dt: f32, keys: u32) void {
     state.update(dt, keys);
 }
@@ -77,21 +93,22 @@ export fn update(dt: f32, keys: u32) void {
 export fn render() void {
     const cam: camera.Camera = .{ .x = state.camera_x };
     world_begin(state.bank, cam.horizon());
-    rect(-240, -240, 1280, 1030, 0xa7e6ed);
+    rect(-1000, -1000, 2800, 2600, 0xa7e6ed);
     drawTerrain(state.camera_x, cam.horizon() - 272);
 
     // Selection ordering avoids allocations: draw the farthest remaining object.
-    var drawn: [game.object_count]bool = @splat(false);
+    var drawn: [game.max_objects]bool = @splat(false);
+    const objects = state.activeObjects();
     var rider_drawn = false;
-    for (0..state.objects.len) |_| {
+    for (0..objects.len) |_| {
         var best: ?usize = null;
-        for (state.objects, 0..) |o, i| {
+        for (objects, 0..) |o, i| {
             if (drawn[i]) continue;
-            if (best == null or o.z > state.objects[best.?].z) best = i;
+            if (best == null or o.z > objects[best.?].z) best = i;
         }
         const i = best orelse break;
         drawn[i] = true;
-        const o = state.objects[i];
+        const o = objects[i];
         if (o.z < 0 and state.air > 0 and (o.kind == .ice or o.kind == .stump)) continue;
         if (o.z < 0 and !rider_drawn) {
             drawNearLowObstacles(cam);
@@ -120,14 +137,14 @@ const Vertex = struct { x: f32, y: f32 };
 fn silhouette(points: []const Vertex, shift: f32, y_shift: f32, rgb: u32) void {
     path_begin(points[0].x + shift, points[0].y + y_shift);
     for (points[1..]) |p| path_point(p.x + shift, p.y + y_shift);
-    path_point(points[points.len - 1].x + shift, 850);
-    path_point(points[0].x + shift, 850);
+    path_point(points[points.len - 1].x + shift, 1500);
+    path_point(points[0].x + shift, 1500);
     path_fill(rgb);
 }
 
 fn drawTerrain(camera_x: f32, y_shift: f32) void {
     const mountains = [_]Vertex{
-        .{ .x = -240, .y = 280 }, .{ .x = 78, .y = 239 },
+        .{ .x = -1000, .y = 280 }, .{ .x = -240, .y = 280 }, .{ .x = 78, .y = 239 },
         .{ .x = 104, .y = 218 }, .{ .x = 143, .y = 168 },
         .{ .x = 191, .y = 132 }, .{ .x = 223, .y = 149 },
         .{ .x = 245, .y = 179 }, .{ .x = 262, .y = 179 },
@@ -138,10 +155,10 @@ fn drawTerrain(camera_x: f32, y_shift: f32) void {
         .{ .x = 513, .y = 229 }, .{ .x = 524, .y = 277 },
         .{ .x = 618, .y = 259 }, .{ .x = 680, .y = 213 },
         .{ .x = 710, .y = 211 }, .{ .x = 762, .y = 185 },
-        .{ .x = 1040, .y = 238 },
+        .{ .x = 1040, .y = 238 }, .{ .x = 1800, .y = 238 },
     };
     const valley = [_]Vertex{
-        .{ .x = -240, .y = 85 }, .{ .x = -40, .y = 150 },
+        .{ .x = -1000, .y = 85 }, .{ .x = -240, .y = 85 }, .{ .x = -40, .y = 150 },
         .{ .x = 0, .y = 166 }, .{ .x = 40, .y = 184 },
         .{ .x = 88, .y = 216 }, .{ .x = 132, .y = 240 },
         .{ .x = 187, .y = 253 }, .{ .x = 250, .y = 266 },
@@ -149,7 +166,7 @@ fn drawTerrain(camera_x: f32, y_shift: f32) void {
         .{ .x = 494, .y = 272 }, .{ .x = 553, .y = 264 },
         .{ .x = 616, .y = 248 }, .{ .x = 672, .y = 226 },
         .{ .x = 723, .y = 200 }, .{ .x = 771, .y = 172 },
-        .{ .x = 800, .y = 163 }, .{ .x = 1040, .y = 85 },
+        .{ .x = 800, .y = 163 }, .{ .x = 1040, .y = 85 }, .{ .x = 1800, .y = 85 },
     };
     silhouette(&mountains, -camera_x * 40, y_shift, 0x80bfc6);
     silhouette(&valley, -camera_x * 70, y_shift, 0xeef7fe);

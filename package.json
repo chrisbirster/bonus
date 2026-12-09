@@ -10,7 +10,7 @@
     "build": "zig build-exe src/main.zig -target wasm32-freestanding -O ReleaseSmall -fno-entry -rdynamic -femit-bin=web/game.wasm",
     "start": "node scripts/serve.mjs",
     "dev": "npm run build && npm start",
-    "test:js": "node --check web/host.js && node --check scripts/serve.mjs && node --test tests/atlas.test.mjs",
+    "test:js": "node --check web/host.js && node --check web/tuning.js && node --check scripts/serve.mjs && node --test tests/*.test.mjs",
     "test:zig": "zig test src/game.zig",
     "test": "npm run test:js && npm run test:zig"
   }

@@ -1,4 +1,5 @@
 const std = @import("std");
+const config = @import("config.zig");
 const tricks = @import("tricks.zig");
 const camera = @import("camera.zig");
 const ramp = @import("render/ramp.zig");
@@ -21,6 +22,8 @@ pub const scenery_spread: f32 = 2.4;
 pub const low_hit_grace: f32 = 0.075;
 pub const course_length: f32 = row_spacing * row_count;
 pub const object_count = row_count * 2;
+pub const max_rows = 20;
+pub const max_objects = max_rows * 2;
 pub const bank_limit: f32 = 0.30;
 pub const left: u32 = 1;
 pub const right: u32 = 2;
@@ -35,7 +38,7 @@ pub const Kind = enum { tree, small_tree, ice, stump, ramp };
 pub const Object = struct { kind: Kind, x: f32, z: f32 };
 // Stagger two objects per course segment rather than presenting rigid pairs.
 // Deterministic patterns keep ramps within reach and scenery on the flanks.
-fn rowPair(serial: u32, z: f32) [2]Object {
+fn rowPair(serial: u32, z: f32, spacing: f32) [2]Object {
     const Pattern = struct { a: Kind, ax: f32, b: Kind, bx: f32 };
     const patterns = [_]Pattern{
         .{ .a = .tree, .ax = -0.85, .b = .small_tree, .bx = 1.25 },
@@ -61,22 +64,26 @@ fn rowPair(serial: u32, z: f32) [2]Object {
     const bx = p.bx * scenery_spread;
     return .{
         .{ .kind = p.a, .x = ax, .z = z },
-        .{ .kind = p.b, .x = bx, .z = z + offset[serial % offset.len] },
+        .{ .kind = p.b, .x = bx, .z = z + offset[serial % offset.len] * spacing / row_spacing },
     };
 }
 
-fn initialObjects() [object_count]Object {
-    var objects: [object_count]Object = undefined;
-    for (0..row_count) |i| {
-        const pair = rowPair(@intCast(i), 18 + @as(f32, @floatFromInt(i)) * row_spacing);
+fn initialObjectsFor(rows: usize) [max_objects]Object {
+    var objects: [max_objects]Object = @splat(.{ .kind = .tree, .x = 0, .z = 0 });
+    const spacing = course_length / @as(f32, @floatFromInt(rows));
+    for (0..rows) |i| {
+        const pair = rowPair(@intCast(i), 18 + @as(f32, @floatFromInt(i)) * spacing, spacing);
         objects[i * 2] = pair[0];
         objects[i * 2 + 1] = pair[1];
     }
     return objects;
 }
 
-fn initialSerials() [row_count]u32 {
-    var serials: [row_count]u32 = undefined;
+fn initialObjects() [max_objects]Object {
+    return initialObjectsFor(row_count);
+}
+fn initialSerials() [max_rows]u32 {
+    var serials: [max_rows]u32 = undefined;
     for (&serials, 0..) |*serial, i| serial.* = @intCast(i);
     return serials;
 }
@@ -89,6 +96,7 @@ fn hitRadius(kind: Kind) f32 {
 }
 
 pub const Game = struct {
+    settings: config.Settings = .{},
     x: f32 = 0,
     steer: f32 = 0,
     camera_x: f32 = 0,
@@ -105,19 +113,21 @@ pub const Game = struct {
     distance: f32 = 0,
     crashed: bool = false,
     pending_low_hit: f32 = 0,
-    objects: [object_count]Object = initialObjects(),
-    row_serials: [row_count]u32 = initialSerials(),
+    objects: [max_objects]Object = initialObjects(),
+    row_serials: [max_rows]u32 = initialSerials(),
 
     pub fn update(self: *Game, dt_raw: f32, keys: u32) void {
         if (keys & restart != 0) {
+            const settings = self.settings;
             self.* = .{};
+            self.applySettings(settings);
             return;
         }
         if (keys & pause != 0 and !self.crashed) self.paused = !self.paused;
         if (self.crashed or self.paused) return;
         if (keys & jump != 0 and self.air == 0) {
-            self.air = jump_air;
-            self.airtime = jump_air;
+            self.air = self.settings.jump_duration;
+            self.airtime = self.settings.jump_duration;
             self.ramp_trick = false;
             self.sequence = tricks.Sequence.begin(false);
             self.pending_low_hit = 0;
@@ -126,10 +136,10 @@ pub const Game = struct {
         const target: f32 = if (keys & left != 0 and keys & right == 0) -1 else if (keys & right != 0 and keys & left == 0) 1 else 0;
         const previous_x = self.x;
         self.steer += (target - self.steer) * (1 - @exp(-dt * steering_response));
-        self.x = std.math.clamp(self.x + self.steer * dt * steering_speed, -track_half_width, track_half_width);
-        self.camera_x += (self.x * camera_follow - self.camera_x) * (1 - @exp(-dt * camera_response));
+        self.x = std.math.clamp(self.x + self.steer * dt * self.settings.steering_speed, -self.settings.field_width / 2, self.settings.field_width / 2);
+        self.camera_x += (self.x * self.settings.camera_follow - self.camera_x) * (1 - @exp(-dt * camera_response));
         // Bound tracking lag to keep the rider within the visible playfield.
-        self.camera_x = std.math.clamp(self.camera_x, self.x * camera_follow - 0.18, self.x * camera_follow + 0.18);
+        self.camera_x = std.math.clamp(self.camera_x, self.x * self.settings.camera_follow - 0.18, self.x * self.settings.camera_follow + 0.18);
         self.constrainCamera();
         if (self.pending_low_hit > 0) {
             self.pending_low_hit = @max(0, self.pending_low_hit - dt);
@@ -138,7 +148,7 @@ pub const Game = struct {
                 return;
             }
         }
-        self.bank += (self.steer * -bank_limit - self.bank) * @min(dt * 6, 1);
+        self.bank += (self.steer * -self.settings.bankRadians() - self.bank) * @min(dt * 6, 1);
         self.message_time = @max(0, self.message_time - dt);
         const air_before = self.air;
         var landing: ?tricks.Result = null;
@@ -150,9 +160,9 @@ pub const Game = struct {
             self.air = @max(0, self.air - dt);
             if (self.air == 0) landing = self.sequence.result;
         }
-        const speed: f32 = downhill_speed;
+        const speed: f32 = self.settings.downhill_speed;
         self.distance += speed * dt;
-        for (&self.objects) |*object| {
+        for (self.objects[0..self.settings.rows() * 2]) |*object| {
             const previous = object.z;
             object.z -= speed * dt;
             if (previous > 0 and object.z <= 0) {
@@ -186,18 +196,33 @@ pub const Game = struct {
         }
         self.constrainCamera();
         // Recycle complete rows together, keeping spacing stable.
-        for (0..row_count) |i| {
+        for (0..self.settings.rows()) |i| {
             const index = i * 2;
             if (@max(self.objects[index].z, self.objects[index + 1].z) < -2) {
                 const z = self.objects[index].z + course_length;
-                self.row_serials[i] +%= row_count;
-                const pair = rowPair(self.row_serials[i], z);
+                self.row_serials[i] +%= @intCast(self.settings.rows());
+                const pair = rowPair(self.row_serials[i], z, course_length / @as(f32, @floatFromInt(self.settings.rows())));
                 self.objects[index] = pair[0];
                 self.objects[index + 1] = pair[1];
             }
         }
     }
 
+    pub fn activeObjects(self: *const Game) []const Object {
+        return self.objects[0..self.settings.rows() * 2];
+    }
+    pub fn applySettings(self: *Game, settings: config.Settings) void {
+        const changed_density = settings.rows() != self.settings.rows();
+        self.settings = settings;
+        self.x = std.math.clamp(self.x, -settings.field_width / 2, settings.field_width / 2);
+        self.bank = std.math.clamp(self.bank, -settings.bankRadians(), settings.bankRadians());
+        self.constrainCamera();
+        if (changed_density) {
+            self.objects = initialObjectsFor(settings.rows());
+            self.row_serials = initialSerials();
+            self.pending_low_hit = 0;
+        }
+    }
     fn constrainCamera(self: *Game) void {
         // A wider world must not put the board outside the viewport.
         // Follow more strongly only near the screen edges.
@@ -210,7 +235,7 @@ pub const Game = struct {
             return self.jumpHeight() / 145 + if (self.ramp_trick) ramp.height * self.air / self.airtime else 0;
         }
         var lift: f32 = 0;
-        for (self.objects) |o| if (o.kind == .ramp) {
+        for (self.activeObjects()) |o| if (o.kind == .ramp) {
             lift = @max(lift, ramp.lift(self.x, o.x, o.z));
         };
         return lift;
@@ -307,7 +332,7 @@ test "row recycling preserves bounded object count and spacing" {
     g.objects[0].z = -1.9;
     g.objects[1].z = -1.9;
     g.update(0.05, 0);
-    try std.testing.expectEqual(@as(usize, 16), g.objects.len);
+    try std.testing.expectEqual(@as(usize, 16), g.activeObjects().len);
     try std.testing.expectEqual(@as(u32, row_count), g.row_serials[0]);
     try std.testing.expect(g.objects[0].z > 60);
     try std.testing.expect(g.objects[1].z > g.objects[0].z);
@@ -393,4 +418,37 @@ test "wider carving keeps board on screen including airborne edges" {
     const cam: camera.Camera = .{ .x = g.camera_x };
     const board = cam.project(.{ .x = g.x, .y = 0, .z = 0 }).?;
     try std.testing.expect(board.x > 100 and board.x < width - 100);
+}
+
+test "tuning updates simulation and survives restart" {
+    var g: Game = .{};
+    try std.testing.expectEqual(@as(usize, 16), g.activeObjects().len);
+    var s = g.settings;
+    s.set(.active_objects, 40);
+    s.set(.downhill_speed, 25);
+    s.set(.jump_duration, 1);
+    g.applySettings(s);
+    try std.testing.expectEqual(@as(usize, 40), g.activeObjects().len);
+    g.update(0.04, jump);
+    try std.testing.expectApproxEqAbs(@as(f32, 1), g.distance, 0.001);
+    try std.testing.expectApproxEqAbs(@as(f32, 0.96), g.air, 0.001);
+    g.update(0, restart);
+    try std.testing.expectEqual(@as(usize, 40), g.activeObjects().len);
+    try std.testing.expectEqual(@as(f32, 25), g.settings.downhill_speed);
+    try std.testing.expectEqual(@as(f32, 0), g.distance);
+    g.applySettings(.{});
+    try std.testing.expectEqual(@as(usize, 16), g.activeObjects().len);
+}
+test "density changes preserve score and spacing" {
+    var g: Game = .{};
+    g.score = 500;
+    var s = g.settings;
+    for ([_]f32{ 4, 16, 40 }) |count| {
+        s.set(.active_objects, count);
+        g.applySettings(s);
+        try std.testing.expectEqual(@as(u32, 500), g.score);
+        try std.testing.expectEqual(@as(usize, @intFromFloat(count)), g.activeObjects().len);
+        const objects = g.activeObjects();
+        for (1..objects.len) |i| try std.testing.expect(objects[i].z > objects[i-1].z);
+    }
 }

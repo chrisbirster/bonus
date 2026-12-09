@@ -29,6 +29,10 @@ The canonical assets are `web/assets/spritesheet.png` and `web/assets/atlas.json
 
 Left/right or A/D steer. Space jumps; ramps automatically launch a longer horizontal 360 board grab. P toggles pause; R restarts. While airborne, Z selects a 360, X a backflip, C a board grab, and V a 720 (requires ramp airtime). Press a trick during the first 100 ms of an automatic ramp spin to replace it; later requests may queue one additional trick if enough airtime remains. These key bindings are recreation choices, not verified original controls. Downhill speed is 18 world units/sec (2.4x the initial 7.5), subject to tuning. Jump/pause input is edge-triggered. The course has 16 bounded, recycled objects in eight 14-unit segments, with staggered depths and wider scenery placement. Lateral bounds are ±2.2; faster steering and reduced camera follow allow more visible carving, with edge tracking to keep the rider visible. Normal jumps last 0.70 s. Low obstacles allow a 75 ms late-jump grace interval; tree hits remain immediate when grounded. The world banks up to approximately 17.2 degrees and follows the rider smoothly; the HUD stays fixed. Mountain contours and flat colors are approximated from the second recording (1:39.1). The score thresholds observed in the second recording are displayed; the complete original scoring and exit behavior remain to be implemented.
 
+## Developer tuning (F2)
+
+Press F2 or click Tune to open the live settings panel. Adjust scenery scales, bank angle, playable width, lateral and downhill speed, object count (4–40), normal jump duration and camera follow. Current defaults are unchanged. Scales are relative to the previous unscaled base (1.5x tree/stump, 1.75x boulder). Object count refreshes course layout without resetting score; jump duration applies to the next jump. Click Play to return keyboard focus while the panel stays open. Reset restores defaults; Save locally persists settings in this browser; Copy JSON exports the current values. R restarts the game without resetting tuning. Collision radii remain unchanged in this slice. All gameplay parameters are validated by Zig.
+
 ## Chase camera and ramp geometry
 
 The 800 x 600 logical Canvas matches the original 4:3 viewport. The perspective camera in `src/camera.zig` models eye height, following distance, vertical field of view and pitch. Defaults are calibrated as a starting point from the side-by-side recording. Ramps are projected polygons with red borders, near-plane clipping and a raised launch lip; the atlas ramp is retained as reference only. Trees and other obstacles use explicit world dimensions rather than nominal pixel widths. See [visual reference](docs/VISUAL-REFERENCE.md) for measurements and remaining acceptance checks.
@@ -40,6 +44,8 @@ Completed rotations earn 1,000 points per full spin, flips 1,500, and generic gr
 ## Layout
 
 - `src/main.zig`: exported WASM init/update/render and imported drawing functions.
+- `src/config.zig`: bounded live tuning settings and stable WASM IDs.
+- `web/tuning.js`: developer panel and JSON/local storage.
 - `src/camera.zig`: height-aware perspective projection and near-plane clipping.
 - `src/render/ramp.zig`: ramp dimensions, incline lift and projected faces.
 - `src/tricks.zig`: bounded trick sequence, frame selection, landing score and tests.

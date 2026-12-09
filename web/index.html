@@ -13,11 +13,36 @@ canvas { display: block; width: min(100vw, calc((100dvh - 76px) * 800 / 600)); h
 footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 16px; padding: 8px; }
 #status { color: #c6d6dc; }
 input { max-width: 250px; }
+#tuning-panel { position: fixed; z-index: 10; top: 8px; right: 8px; width: min(310px, 92vw); max-height: calc(100dvh - 96px); overflow: auto; padding: 14px; background: #14232eee; border: 1px solid #526577; border-radius: 8px; box-shadow: 0 4px 18px #0006; }
+#tuning-panel[hidden] { display: none; }
+#tuning-panel header { display: flex; justify-content: space-between; align-items: center; }
+#tuning-panel h2 { font-size: 16px; margin: 0; }
+#tuning-panel p { font-size: 12px; color: #c6d6dc; }
+.tuning-row { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; margin: 12px 0; font-size: 12px; }
+.tuning-row output { font-variant-numeric: tabular-nums; color: #a7e6ed; }
+.tuning-row input { grid-column: 1 / -1; width: 100%; max-width: none; accent-color: #7dd8ff; }
+.tuning-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+button { color: white; background: #29465c; border: 1px solid #6e8da3; border-radius: 4px; padding: 5px 8px; cursor: pointer; }
+#tuning-json { width: 100%; height: 130px; }
+canvas:focus { outline: none; }
 </style>
 </head>
 <body>
-<main><canvas id="game" width="800" height="600" aria-label="Downhill snowboarding game"></canvas></main>
-<footer><span>← → / A D steer · Space jump · Z 360 · X flip · C grab · V 720 · P pause · R restart</span><label>Load sprite PNG <input id="asset" type="file" accept="image/png"></label><span id="status" role="status">Loading…</span></footer>
+<main><canvas id="game" tabindex="0" width="800" height="600" aria-label="Downhill snowboarding game"></canvas></main>
+<footer><span>← → / A D steer · Space jump · Z 360 · X flip · C grab · V 720 · P pause · R restart</span><label>Load sprite PNG <input id="asset" type="file" accept="image/png"></label><button id="tuning-toggle" type="button" aria-controls="tuning-panel" aria-expanded="false">Tune (F2)</button><span id="status" role="status">Loading…</span></footer>
+<aside id="tuning-panel" aria-label="Developer tuning" hidden>
+  <header><h2>Developer tuning</h2><button id="tuning-close" type="button">Close (F2)</button></header>
+  <p>Changes apply live. Object count refreshes the course on release. Jump duration applies to the next jump. Use Play to return keyboard focus.</p>
+  <div id="tuning-fields"></div>
+  <div class="tuning-actions">
+    <button id="tuning-play" type="button">Play</button>
+    <button id="tuning-reset" type="button">Reset defaults</button>
+    <button id="tuning-save" type="button">Save locally</button>
+    <button id="tuning-copy" type="button">Copy JSON</button>
+  </div>
+  <p id="tuning-feedback" role="status"></p>
+  <textarea id="tuning-json" aria-label="Exported settings" readonly hidden></textarea>
+</aside>
 <script type="module" src="./host.js"></script>
 </body>
 </html>
