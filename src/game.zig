@@ -221,10 +221,15 @@ pub const Game = struct {
                     // A trick pressed on the takeoff frame also counts.
                     if (tricks.requested(keys)) |kind| self.requestTrick(kind);
                 } else if (collision.isLow(object.kind)) {
-                    const h = collision.obstacleHeight(object.kind, self.settings.boulder_scale, self.settings.stump_scale);
-                    if (collision.clearsLow(h, remaining, airtime_before, ramp_before, ramp.height)) continue;
-                    // A boulder is not an automatic launcher: Space must
-                    // have started a jump before contact. No post-hit recovery.
+                    // Boulders use the original arcade rule: a jump that is
+                    // active at contact clears the rock. The rendered parabola
+                    // must not create a second, invisible timing requirement.
+                    // Grounded contact is still an immediate wipeout.
+                    if (object.kind == .ice and remaining > 0) continue;
+                    if (object.kind == .stump) {
+                        const h = collision.obstacleHeight(object.kind, self.settings.boulder_scale, self.settings.stump_scale);
+                        if (collision.clearsLow(h, remaining, airtime_before, ramp_before, ramp.height)) continue;
+                    }
                     if (object.kind == .stump and remaining == 0) {
                         if (self.pending_low_hit == 0) self.pending_low_hit = low_hit_grace;
                     } else {
@@ -629,4 +634,31 @@ test "survival points advance level and level ten never finishes" {
     const distance = g.distance;
     g.update(1.0 / 120.0, 0);
     try std.testing.expect(g.distance > distance);
+}
+
+
+test "boulder clearance is continuous throughout an active jump at 120 Hz" {
+    const dt: f32 = 1.0 / 120.0;
+    // Cover the entire launch, rise, apex and descent, including the old
+    // gap after the 75 ms grace period and before physical clearance.
+    for (0..84) |frames| {
+        var g: Game = .{};
+        for (&g.objects) |*o| o.x = 5;
+        const lead = (@as(f32, @floatFromInt(frames)) + 0.5) * dt;
+        g.objects[0] = .{ .kind = .ice, .x = 0, .z = lead * g.settings.downhill_speed };
+        g.update(dt, jump);
+        for (0..frames) |_| g.update(dt, 0);
+        try std.testing.expect(g.objects[0].z <= 0);
+        try std.testing.expect(!g.crashed and g.pending_low_hit == 0);
+    }
+}
+
+test "boulder contact after jump expires is still a wipeout" {
+    const dt: f32 = 1.0 / 120.0;
+    var g: Game = .{};
+    for (&g.objects) |*o| o.x = 5;
+    g.objects[0] = .{ .kind = .ice, .x = 0, .z = 0.8 * g.settings.downhill_speed };
+    g.update(dt, jump);
+    for (0..100) |_| g.update(dt, 0);
+    try std.testing.expect(g.crashed and g.air == 0);
 }
