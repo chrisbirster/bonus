@@ -42,7 +42,7 @@ test "observed base rewards and provisional streak up to five" {
     var s: Streak = .{};
     for (1..7) |i| {
         const a = s.award(.{ .spins = 1 });
-        try std.testing.expectEqual(@as(u32, @intCast(@min(i, 5) * 1000)), a.points);
+        try std.testing.expectEqual(@as(u32, @intCast(@min(i, 5))) * 1000, a.points);
     }
     try std.testing.expectEqual(@as(u32, 300), s.award(.{ .grabs = 1 }).points);
     try std.testing.expectEqual(@as(u32, 600), s.award(.{ .grabs = 1 }).points);
