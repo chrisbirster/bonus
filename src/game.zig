@@ -1,5 +1,7 @@
 const std = @import("std");
 const tricks = @import("tricks.zig");
+const camera = @import("camera.zig");
+const ramp = @import("render/ramp.zig");
 
 pub const width: f32 = 800;
 pub const height: f32 = 550;
@@ -22,17 +24,6 @@ pub const jump_air: f32 = 0.55;
 
 pub const Kind = enum { tree, small_tree, ice, stump, ramp };
 pub const Object = struct { kind: Kind, x: f32, z: f32 };
-pub const Point = struct { x: f32, y: f32, scale: f32 };
-
-pub fn project(x: f32, z: f32, camera_x: f32) Point {
-    const scale = 1.0 / (1.0 + @max(z, -2) * 0.19);
-    return .{
-        .x = width * 0.5 + (x - camera_x) * 310 * scale,
-        .y = horizon + (ground - horizon) * scale,
-        .scale = scale,
-    };
-}
-
 // Two obstacles per row with at least one open route. The repeating pattern
 // changes on every recycled row without random allocations or host calls.
 fn rowPair(serial: u32, z: f32) [2]Object {
@@ -78,7 +69,7 @@ fn initialSerials() [row_count]u32 {
 fn hitRadius(kind: Kind) f32 {
     return switch (kind) {
         .tree => 0.23, .small_tree => 0.16, .ice => 0.25,
-        .stump => 0.13, .ramp => 0.23,
+        .stump => 0.13, .ramp => ramp.half_width,
     };
 }
 
@@ -118,7 +109,7 @@ pub const Game = struct {
         const target: f32 = if (keys & left != 0 and keys & right == 0) -1 else if (keys & right != 0 and keys & left == 0) 1 else 0;
         self.steer += (target - self.steer) * @min(dt * 10, 1);
         self.x = std.math.clamp(self.x + self.steer * dt * 1.45, -1, 1);
-        self.camera_x += (self.x * 0.74 - self.camera_x) * @min(dt * 5, 1);
+        self.camera_x += (self.x * 0.88 - self.camera_x) * @min(dt * 5, 1);
         self.bank += (self.steer * -bank_limit - self.bank) * @min(dt * 6, 1);
         self.message_time = @max(0, self.message_time - dt);
         var landing: ?tricks.Result = null;
@@ -165,6 +156,17 @@ pub const Game = struct {
         }
     }
 
+    pub fn riderElevation(self: Game) f32 {
+        if (self.air > 0) {
+            return self.jumpHeight() / 145 + if (self.ramp_trick) ramp.height * self.air / self.airtime else 0;
+        }
+        var lift: f32 = 0;
+        for (self.objects) |o| if (o.kind == .ramp) {
+            lift = @max(lift, ramp.lift(self.x, o.x, o.z));
+        };
+        return lift;
+    }
+
     pub fn jumpHeight(self: Game) f32 {
         if (self.air <= 0) return 0;
         const progress = 1 - self.air / self.airtime;
@@ -173,9 +175,10 @@ pub const Game = struct {
 };
 
 test "near objects project lower and larger" {
-    const near = project(0, 0, 0);
-    const far = project(0, 25, 0);
-    try std.testing.expect(near.y > far.y and near.scale > far.scale);
+    const cam: camera.Camera = .{};
+    const near = cam.project(.{ .x = 0, .y = 0, .z = 0 }).?;
+    const far = cam.project(.{ .x = 0, .y = 0, .z = 25 }).?;
+    try std.testing.expect(near.y > far.y and near.pixels_per_unit > far.pixels_per_unit);
 }
 
 test "ramp launches and landing awards points" {
@@ -241,13 +244,12 @@ test "camera follows smoothly and banks within limit" {
     try std.testing.expect(@abs(g.bank) < bank);
 }
 
-test "camera projection aligns rider and collision world" {
-    const a = project(0.5, 0, 0.3);
-    try std.testing.expectApproxEqAbs(@as(f32, 462), a.x, 0.001);
-    try std.testing.expectApproxEqAbs(ground, a.y, 0.001);
-    try std.testing.expect(project(0.5, 0, 0.5).x == width * 0.5);
-    try std.testing.expect(project(0.5, 40, 0.3).scale < 0.15);
-    try std.testing.expect(project(0, -1, 0).y > ground);
+test "rider climbs ramp before takeoff" {
+    var g: Game = .{};
+    g.objects[0] = .{ .kind = .ramp, .x = 0, .z = ramp.length * 0.5 };
+    try std.testing.expectApproxEqAbs(ramp.height * 0.5, g.riderElevation(), 0.0001);
+    g.x = 0.5;
+    try std.testing.expectEqual(@as(f32, 0), g.riderElevation());
 }
 
 test "row recycling preserves bounded object count and spacing" {

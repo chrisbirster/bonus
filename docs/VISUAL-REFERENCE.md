@@ -1,0 +1,30 @@
+# Visual reference — chase camera overhaul
+
+Source: user-provided side-by-side screen recording, December 8 2026 at 3:21:23 PM. 46.70 seconds, 1910 x 1044 encoded pixels, 60 fps. The original YouTube gameplay is on the left; the local implementation is on the right. Sampled frames at 4, 10, 16, 22, 28, 34 and 40 seconds; additional overview at 3-second intervals. Measurements below are approximate visual bounds in a resized 1639 x 896 comparison frame, not original engine parameters.
+
+| Observation | Reference | Implication |
+| --- | --- | --- |
+| At 10 s, original game width ~815 px; leaning rider x~395–612, y~535–725 (partly cut off at bottom HUD) | 217 px (~27% width), board near bottom | Close chase camera; allow foreground clipping |
+| At 16 s, local neutral rider x~1149–1250, y~534–685, local game width ~824 px | 101 px (~12% width), height ~151 px | Increase standing height and normalize pose sizes |
+| At 16 s, original horizon near y~480, playfield y~210–726 | About 52% down the visible snow/sky region | Keep horizon around mid-field, not at top |
+| At 16 s, local ramps retain same slant despite differing horizontal positions | Baked sprite angle | Use projected wedge geometry |
+| At 10 s, large original tree extends off left edge; local objects mostly smaller and farther from edges | Foreground scale and lateral coverage | Larger trees and camera-relative projection |
+| Original and current runs are not synchronized and are at different levels | No frame-by-frame physical speed claim | Calibrate speed separately |
+
+## Initial camera parameters
+
+Eye height 1.55, follow distance 2.6, vertical FOV 69 degrees, downward pitch 5 degrees; horizontal gameplay coordinates map to 2.3 world units. Principal point (400, 300) in an 800 x 550 logical viewport. These are design estimates, not recovered constants. The renderer projects board position near y=490 and a 1.5-unit standing rider to about 225 logical pixels tall. The low board position is deliberate. HUD stays fixed during banking.
+
+Ramp lip height 0.35, length 1.5, lateral half-width 0.23 in gameplay coordinates. The visible lip is the collision launch plane. The original PNG remains untouched. The ramp surface and border are drawn from world-space vertices, clipped at the camera near plane.
+
+## Acceptance checklist
+
+- [x] Inspect original and current comparison video and record representative measurements.
+- [x] Implement height-aware perspective, near clipping and world-space sizes.
+- [x] Render geometric ramp and climb the incline before takeoff.
+- [x] Keep canonical assets, controls and npm workflow.
+- [ ] Measure 20–30 individually annotated frames and reference obstacle approach times.
+- [ ] Compare real rebuilt browser frames with the recording; tune the camera and rider pivots.
+- [ ] Improve natural obstacle distribution and ground-aligned rock rendering.
+- [ ] Add interactive camera tuning, fixed-step simulation and frame-rate acceptance checks.
+- [ ] Run Zig tests, build WASM and play through ramps on left/center/right.

@@ -1,16 +1,18 @@
 const game = @import("game.zig");
+const camera = @import("camera.zig");
+const ramp = @import("render/ramp.zig");
 
 // The browser provides these primitives. Zig controls all drawing decisions.
 extern "env" fn rect(x: f32, y: f32, w: f32, h: f32, rgb: u32) void;
-extern "env" fn world_begin(bank: f32) void;
+extern "env" fn world_begin(bank: f32, horizon_y: f32) void;
 extern "env" fn world_end() void;
 extern "env" fn path_begin(x: f32, y: f32) void;
 extern "env" fn path_point(x: f32, y: f32) void;
 extern "env" fn path_fill(rgb: u32) void;
-extern "env" fn sprite(id: u32, x: f32, y: f32, scale: f32) void;
+extern "env" fn sprite(id: u32, x: f32, y: f32, w: f32, h: f32) void;
 extern "env" fn hud(score: u32, level: u32, crashed: u32, paused: u32) void;
 extern "env" fn trick_text(spins: u32, flips: u32, grabs: u32, multiplier: u32, points: u32, ramp: u32) void;
-extern "env" fn rider_sprite(id: u32, x: f32, y: f32, scale: f32, lean: f32, airborne: u32) void;
+extern "env" fn rider_sprite(id: u32, x: f32, y: f32, w: f32, h: f32, lean: f32) void;
 
 var state: game.Game = .{};
 
@@ -22,8 +24,39 @@ const Sprite = enum(u32) {
     tree_large = 12, tree_small = 13, ice_mound = 14, stump = 15, ramp = 16, shadow = 17,
 };
 
-fn draw(id: Sprite, x: f32, y: f32, scale: f32) void {
-    sprite(@intFromEnum(id), x, y, scale);
+fn billboard(cam: camera.Camera, id: Sprite, x: f32, z: f32, w: f32, h: f32) void {
+    const p = cam.project(.{ .x = x, .y = 0, .z = z }) orelse return;
+    const top = cam.project(.{ .x = x, .y = h, .z = z }) orelse return;
+    sprite(@intFromEnum(id), p.x, p.y, w * p.pixels_per_unit, p.y - top.y);
+}
+
+fn drawObject(cam: camera.Camera, o: game.Object) void {
+    if (o.z < -2 or o.z > game.max_depth) return;
+    switch (o.kind) {
+        .tree => billboard(cam, .tree_large, o.x, o.z, 1.85, 1.76),
+        .small_tree => billboard(cam, .tree_small, o.x, o.z, 0.95, 0.98),
+        .ice => billboard(cam, .ice_mound, o.x, o.z, 1.28, 0.34),
+        .stump => billboard(cam, .stump, o.x, o.z, 0.68, 0.37),
+        .ramp => ramp.draw(cam, o.x, o.z),
+    }
+}
+
+fn drawRider(cam: camera.Camera) void {
+    const floor = cam.project(.{ .x = state.x, .y = 0, .z = 0 }) orelse return;
+    const elevation = state.riderElevation();
+    const board = cam.project(.{ .x = state.x, .y = elevation, .z = 0 }) orelse return;
+    const head = cam.project(.{ .x = state.x, .y = elevation + 1.5, .z = 0 }) orelse return;
+    const shadow_scale = @max(0.55, 1 - elevation * 0.30);
+    sprite(@intFromEnum(Sprite.shadow), floor.x, floor.y - 5, floor.pixels_per_unit * 0.95 * shadow_scale, floor.pixels_per_unit * 0.18 * shadow_scale);
+    const riding: Sprite = if (state.steer < -0.22) .ride_left else if (state.steer > 0.72) .ride_hard_right else if (state.steer > 0.22) .ride_right else .ride_center;
+    const trick_pose = if (state.air > 0) state.sequence.pose() else null;
+    const id = trick_pose orelse @intFromEnum(riding);
+    // Keep standing poses at a consistent height; crouched and inverted
+    // poses preserve their relative source dimensions instead of stretching.
+    const relative_height: f32 = if (trick_pose != null) switch (id) {
+        4, 5, 6, 7 => 0.61, 8 => 0.75, 9 => 1.02, 10 => 1.18, 11 => 0.78, else => 1,
+    } else 1;
+    rider_sprite(id, board.x, board.y, 0, (board.y - head.y) * relative_height, if (trick_pose != null) 0 else state.steer * 0.06);
 }
 
 export fn init() void {
@@ -35,12 +68,14 @@ export fn update(dt: f32, keys: u32) void {
 }
 
 export fn render() void {
-    world_begin(state.bank);
+    const cam: camera.Camera = .{ .x = state.camera_x };
+    world_begin(state.bank, cam.horizon());
     rect(-240, -240, 1280, 1030, 0xa7e6ed);
-    drawTerrain(state.camera_x);
+    drawTerrain(state.camera_x, cam.horizon() - 272);
 
     // Selection ordering avoids allocations: draw the farthest remaining object.
     var drawn: [game.object_count]bool = @splat(false);
+    var rider_drawn = false;
     for (0..state.objects.len) |_| {
         var best: ?usize = null;
         for (state.objects, 0..) |o, i| {
@@ -50,25 +85,13 @@ export fn render() void {
         const i = best orelse break;
         drawn[i] = true;
         const o = state.objects[i];
-        if (o.z < -2 or o.z > game.max_depth) continue;
-        const p = game.project(o.x, o.z, state.camera_x);
-        switch (o.kind) {
-            .tree => draw(.tree_large, p.x, p.y, p.scale * 1.35),
-            .small_tree => draw(.tree_small, p.x, p.y, p.scale * 0.82),
-            .ice => draw(.ice_mound, p.x, p.y, p.scale * 0.36),
-            .stump => draw(.stump, p.x, p.y, p.scale * 0.72),
-            .ramp => draw(.ramp, p.x, p.y, p.scale * 1.3),
+        if (o.z < 0 and !rider_drawn) {
+            drawRider(cam);
+            rider_drawn = true;
         }
+        drawObject(cam, o);
     }
-
-    const player = game.project(state.x, 0, state.camera_x);
-    const jump_height = state.jumpHeight();
-    draw(.shadow, player.x, player.y - 8, 0.5 - jump_height * 0.0015);
-    const y = player.y - jump_height;
-    const riding: Sprite = if (state.steer < -0.22) .ride_left else if (state.steer > 0.72) .ride_hard_right else if (state.steer > 0.22) .ride_right else .ride_center;
-    const trick_pose = if (state.air > 0) state.sequence.pose() else null;
-    const id = trick_pose orelse @intFromEnum(riding);
-    rider_sprite(id, player.x, y, if (trick_pose != null) 0.62 else 0.55, if (trick_pose != null) 0 else state.steer * 0.10, @intFromBool(state.air > 0));
+    if (!rider_drawn) drawRider(cam);
     world_end();
     rect(0, 500, game.width, 50, 0x0564ac);
     const level: u32 = if (state.score < 30000) 1 else if (state.score < 70000) 2 else if (state.score < 120000) 3 else if (state.score < 170000) 4 else if (state.score < 220000) 5 else 6;
@@ -82,15 +105,15 @@ export fn render() void {
 // Silhouette points hand-traced in logical coordinates from the clearer
 // recording at 1:39.1. Overscan prevents exposed edges during banking.
 const Vertex = struct { x: f32, y: f32 };
-fn silhouette(points: []const Vertex, shift: f32, rgb: u32) void {
-    path_begin(points[0].x + shift, points[0].y);
-    for (points[1..]) |p| path_point(p.x + shift, p.y);
+fn silhouette(points: []const Vertex, shift: f32, y_shift: f32, rgb: u32) void {
+    path_begin(points[0].x + shift, points[0].y + y_shift);
+    for (points[1..]) |p| path_point(p.x + shift, p.y + y_shift);
     path_point(points[points.len - 1].x + shift, 850);
     path_point(points[0].x + shift, 850);
     path_fill(rgb);
 }
 
-fn drawTerrain(camera_x: f32) void {
+fn drawTerrain(camera_x: f32, y_shift: f32) void {
     const mountains = [_]Vertex{
         .{ .x = -240, .y = 280 }, .{ .x = 78, .y = 239 },
         .{ .x = 104, .y = 218 }, .{ .x = 143, .y = 168 },
@@ -116,6 +139,6 @@ fn drawTerrain(camera_x: f32) void {
         .{ .x = 723, .y = 200 }, .{ .x = 771, .y = 172 },
         .{ .x = 800, .y = 163 }, .{ .x = 1040, .y = 85 },
     };
-    silhouette(&mountains, -camera_x * 22, 0x80bfc6);
-    silhouette(&valley, -camera_x * 38, 0xeef7fe);
+    silhouette(&mountains, -camera_x * 22, y_shift, 0x80bfc6);
+    silhouette(&valley, -camera_x * 38, y_shift, 0xeef7fe);
 }

@@ -23,14 +23,14 @@ function triangle(ax, ay, bx, by, cx, cy, rgb) {
 }
 
 // Bank only the world layer; HUD and pause text remain fixed.
-function world_begin(bank) {
+function world_begin(bank, horizonY) {
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, 0, 800, 500);
   ctx.clip();
-  ctx.translate(400, 272);
+  ctx.translate(400, horizonY);
   ctx.rotate(bank);
-  ctx.translate(-400, -272);
+  ctx.translate(-400, -horizonY);
 }
 function world_end() { ctx.restore(); }
 function path_begin(x, y) { ctx.beginPath(); ctx.moveTo(x, y); }
@@ -65,23 +65,23 @@ function placeholder(id, x, y, scale) {
   ctx.restore();
 }
 
-function sprite(id, x, y, scale) {
+// World-space sizing and projection are owned by Zig. A zero width
+// means preserve the sprite aspect ratio at the requested height.
+function sprite(id, x, y, w, h) {
+  if (!(h > 0)) return;
   const entry = frames[id];
-  if (!image || !entry) return placeholder(id, x, y, scale);
-  const { x: sx, y: sy, w, h } = entry.frame;
-  const nominalWidth = ({12:136,13:136,14:374,15:98,16:104})[id] ?? w;
-  const dw = nominalWidth * scale, dh = dw * h / w;
-  ctx.drawImage(image, sx, sy, w, h,
-    x - dw * entry.anchor.x, y - dh * entry.anchor.y, dw, dh);
+  if (!image || !entry) return placeholder(id, x, y, h / (id <= 11 ? 110 : id === 12 || id === 13 ? 145 : id === 14 ? 28 : id === 17 ? 18 : 28));
+  const { x: sx, y: sy, w: sw, h: sh } = entry.frame;
+  const dw = w > 0 ? w : h * sw / sh;
+  ctx.drawImage(image, sx, sy, sw, sh,
+    x - dw * entry.anchor.x, y - h * entry.anchor.y, dw, h);
 }
 
-// Rotate around the board contact point. Airborne trick frames retain their
-// native aspect ratios and do not inherit steering lean.
-function rider_sprite(id, x, y, scale, lean, airborne) {
+function rider_sprite(id, x, y, w, h, lean) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(lean);
-  sprite(id, 0, 0, scale);
+  sprite(id, 0, 0, w, h);
   ctx.restore();
 }
 
