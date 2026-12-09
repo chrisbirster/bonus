@@ -33,10 +33,10 @@ fn billboard(cam: camera.Camera, id: Sprite, x: f32, z: f32, w: f32, h: f32) voi
 fn drawObject(cam: camera.Camera, o: game.Object) void {
     if (o.z < -2 or o.z > game.max_depth) return;
     switch (o.kind) {
-        .tree => billboard(cam, .tree_large, o.x, o.z, 2.1275, 2.024),
-        .small_tree => billboard(cam, .tree_small, o.x, o.z, 1.0925, 1.127),
-        .ice => billboard(cam, .ice_mound, o.x, o.z, 1.0, 0.265),
-        .stump => billboard(cam, .stump, o.x, o.z, 0.52, 0.283),
+        .tree => billboard(cam, .tree_large, o.x, o.z, 3.19125, 3.036),
+        .small_tree => billboard(cam, .tree_small, o.x, o.z, 1.63875, 1.6905),
+        .ice => billboard(cam, .ice_mound, o.x, o.z, 1.75, 0.46375),
+        .stump => billboard(cam, .stump, o.x, o.z, 0.78, 0.4245),
         .ramp => ramp.draw(cam, o.x, o.z),
     }
 }

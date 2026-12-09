@@ -42,3 +42,7 @@ The reference game occupies about 536 x 402 pixels in the resized comparison (~4
 ### Wider, less crowded slope — follow-up tuning
 
 Increase lateral bounds to ±2.2, steering speed to 3.1, steering response to 20, and reduce base camera follow to 0.42 and response to 10. Limit camera-relative lateral offset to 0.68 grounded / 0.60 airborne to keep board framing safe near edges. Reduce object pool to 16 in eight 14-unit segments, start at depth 18, extend draw distance to 128, and spread scenery by 2.4 (ramps retain their prior lateral placement). These are tuning choices requested after playtesting; sprite dimensions, jump physics, HUD and downhill velocity are unchanged. Verify the new feel in a real browser.
+
+### Larger scenery and stronger banking — playtest adjustment
+
+Increase both rendered tree dimensions and stump dimensions by 50%, and both ice/boulder dimensions by 75%, relative to the immediately preceding build. Double maximum world bank from 0.15 to 0.30 radians (about 8.6 to 17.2 degrees). Preserve the existing bank response, HUD, camera distance, widened playable field, object density, downhill speed, jump behavior and collision radii. Keeping collision radii unchanged deliberately avoids making the game harder while visual proportions are tuned. Browser visual acceptance remains pending.

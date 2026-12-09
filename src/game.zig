@@ -21,7 +21,7 @@ pub const scenery_spread: f32 = 2.4;
 pub const low_hit_grace: f32 = 0.075;
 pub const course_length: f32 = row_spacing * row_count;
 pub const object_count = row_count * 2;
-pub const bank_limit: f32 = 0.15;
+pub const bank_limit: f32 = 0.30;
 pub const left: u32 = 1;
 pub const right: u32 = 2;
 pub const restart: u32 = 4;
@@ -287,7 +287,7 @@ test "camera follows smoothly and banks within limit" {
     for (&g.objects) |*o| o.x = 5;
     for (0..12) |_| g.update(0.05, right);
     try std.testing.expect(g.camera_x > 0 and g.camera_x < g.x);
-    try std.testing.expect(g.bank < 0 and @abs(g.bank) <= bank_limit);
+    try std.testing.expect(g.bank < -0.20 and @abs(g.bank) <= bank_limit);
     const bank = @abs(g.bank);
     for (0..8) |_| g.update(0.05, 0);
     try std.testing.expect(@abs(g.bank) < bank);
