@@ -37,11 +37,18 @@ assert.deepEqual(reports.spin.poseOrder,[4,7,5,6,4]);
 assert.deepEqual(reports["720"].poseOrder,[4,7,5,6,4,7,5,6,4]);
 assert.ok(reports.spin.celebration>reports.spin.landing);
 assert.ok(reports.combo.celebration>reports.combo.landing);
-for(const s of fixture.scenarios.filter(s=>s.reference)){
+for(const s of fixture.scenarios.filter(s=>s.reference?.visibleSequenceSeconds)){
   const actual=reports[s.id],range=s.reference.visibleSequenceSeconds;
   console.log("Reference diagnostic",s.id,{observedSeconds:range,replaySeconds:actual.visibleSequenceSeconds,withinObserved:actual.visibleSequenceSeconds>=range[0]&&actual.visibleSequenceSeconds<=range[1],poseOrder:actual.poseOrder,celebration:actual.celebration});
 }
 assert.equal(reports["rock-spin"].measured.plateau.withinTolerance,true);
+assert.equal(reports["forest-carve"].final.crashed,false);
+assert.equal(reports["forest-carve"].measured.camera.withinProvisionalTolerance,true);
+assert.ok(reports["forest-carve"].final.score>385670);
+assert.ok(reports["rock-spin"].obstacleApproach.length>=4);
+const widths=reports["rock-spin"].obstacleApproach.map(s=>s.width);
+assert.ok(widths.every((w,i)=>i===0||w>=widths[i-1]));
+console.log("Forest camera and approach diagnostics",reports["forest-carve"].measured.camera,reports["rock-spin"].measured.approach);
 for(const id of ["rock-spin","combo"]) {
   console.log("Measured alignment",id,{celebration:reports[id].measured.celebration,error:reports[id].measured.celebrationError,withinTolerance:reports[id].measured.celebrationWithinTolerance});
   assert.equal(reports[id].measured.celebrationWithinTolerance,true,id+" landing timing");

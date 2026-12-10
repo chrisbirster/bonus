@@ -1,4 +1,4 @@
-export const fields = ["x","steer","bank","air","airtime","elevation","liftPixels","distance","phase","pose","lastPoints","level","boardX","boardY","obstacleZ"];
+export const fields = ["x","steer","bank","air","airtime","elevation","liftPixels","distance","phase","pose","lastPoints","level","boardX","boardY","obstacleZ","obstacleWidthPixels"];
 export const phases = ["riding","takeoff","trick","airborne","landing","celebration","wipeout"];
 export const HZ = 120;
 export function bitsAt(scenario, tick) {
@@ -40,5 +40,6 @@ export function summarize(samples) {
     maxBankDegrees:Math.max(...samples.map(s=>Math.abs(s.bank)))*180/Math.PI,
     lateralRangePixels:Math.max(...samples.map(s=>s.boardX))-Math.min(...samples.map(s=>s.boardX)),
     travelDistance:samples.at(-1).distance,
+    obstacleApproach:samples.filter(s=>s.obstacleWidthPixels>0&&s.tick%15===0).map(s=>({seconds:s.seconds,z:s.obstacleZ,width:s.obstacleWidthPixels})),
     trickPoints:Math.max(...samples.map(s=>s.lastPoints)),poseOrder};
 }

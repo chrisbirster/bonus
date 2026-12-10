@@ -22,6 +22,22 @@ pub fn read(state: *const game.Game, id: u32) f32 {
             }
             break :blk nearest;
         },
+        15 => blk: {
+            var nearest: ?game.Object = null;
+            for (state.activeObjects()) |o| {
+                if (o.enabled and o.z >= 0 and (nearest == null or o.z < nearest.?.z)) nearest = o;
+            }
+            const o = nearest orelse break :blk -1;
+            const p = cam.project(.{ .x = o.x, .y = 0, .z = o.z }) orelse break :blk -1;
+            const w: f32 = switch (o.kind) {
+                .tree => 2.1275 * state.settings.tree_scale,
+                .small_tree => 1.0925 * state.settings.tree_scale,
+                .ice => state.settings.boulder_scale,
+                .stump => 0.52 * state.settings.stump_scale,
+                .ramp => 1.058,
+            };
+            break :blk w * p.pixels_per_unit;
+        },
         else => 0,
     };
 }
@@ -29,10 +45,22 @@ pub fn read(state: *const game.Game, id: u32) f32 {
 // Isolated fixtures never modify the normal game's startup or course.
 // Disabled slots remain far away from the recycling boundary.
 pub fn setup(state: *game.Game, scenario: u32) bool {
-    if (scenario > 4) return false;
+    if (scenario > 5) return false;
     state.* = .{};
     if (scenario == 0) return true;
     for (&state.objects) |*o| o.* = .{ .kind = .tree, .x = 0, .z = 100, .enabled = false };
+    if (scenario == 5) {
+        // Isolated forest camera fixture: safe flanks and a level-nine HUD.
+        state.progress.number = 9;
+        state.progress.banner_time = 0;
+        state.score = 385670;
+        for (0..state.settings.rows()) |i| {
+            const z = 12 + @as(f32, @floatFromInt(i)) * 14;
+            state.objects[i * 2] = .{ .kind = .tree, .x = -3.1, .z = z };
+            state.objects[i * 2 + 1] = .{ .kind = .small_tree, .x = 3.1, .z = z + 4 };
+        }
+        return true;
+    }
     if (scenario != 1) {
         const kind: game.Kind = switch (scenario) { 2 => .ice, 3 => .ramp, else => .tree };
         state.objects[0] = .{ .kind = kind, .x = 0, .z = 9 };

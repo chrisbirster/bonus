@@ -45,7 +45,7 @@ try {
   await cdp("Runtime.enable");await cdp("Page.enable");
   await cdp("Page.navigate",{url:url+"/validation.html"});
   await until('document.documentElement.dataset.validationReady==="true"');
-  assert.equal(await evaluate('document.querySelector("#scenario").options.length'),12);
+  assert.equal(await evaluate('document.querySelector("#scenario").options.length'),13);
   assert.equal(await evaluate('JSON.parse(document.querySelector("#metrics").textContent).metrics.trickPoints'),1000);
   await evaluate('document.querySelector("#forward").click()');
   assert.equal(await evaluate('JSON.parse(document.querySelector("#telemetry").textContent).tick'),2);

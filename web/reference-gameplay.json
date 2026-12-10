@@ -240,6 +240,56 @@
       "seconds": 1.25,
       "reference": null,
       "inputs": []
+    },
+    {
+      "id": "forest-carve",
+      "label": "Forest carving / camera tracking",
+      "setup": 5,
+      "seconds": 3,
+      "reference": {
+        "start": 42,
+        "landmarks": [
+          {
+            "at": 42,
+            "label": "Left-facing carve",
+            "pose": null
+          },
+          {
+            "at": 42.875,
+            "label": "Sustained opposite carve",
+            "pose": null
+          },
+          {
+            "at": 43.875,
+            "label": "Return toward center",
+            "pose": null
+          },
+          {
+            "at": 44.375,
+            "label": "Brief left-facing carve",
+            "pose": null
+          }
+        ],
+        "visibleSequenceSeconds": null,
+        "score": null
+      },
+      "inputs": [
+        {
+          "from": 1,
+          "to": 37,
+          "bits": 1
+        },
+        {
+          "from": 55,
+          "to": 211,
+          "bits": 2
+        },
+        {
+          "from": 268,
+          "to": 290,
+          "bits": 1
+        }
+      ]
     }
   ],
   "referenceVideo": {

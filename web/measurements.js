@@ -3,8 +3,7 @@ export function compareReference(scenario,samples,metrics,reference,tolerance) {
   if(!reference)return null;
   const alignedStart=metrics.takeoff==null?scenario.reference.start:reference.alignTakeoff-metrics.takeoff;
   const celebration=metrics.celebration==null?null:alignedStart+metrics.celebration;
-  const [lo,hi]=reference.celebration;
-  const celebrationError=celebration==null?null:celebration<lo?celebration-lo:celebration>hi?celebration-hi:0;
+  const celebrationError=celebration==null||!reference.celebration?null:celebration<reference.celebration[0]?celebration-reference.celebration[0]:celebration>reference.celebration[1]?celebration-reference.celebration[1]:0;
   const frames=reference.boxes.map(([at,x,y,w,h])=>{
     const tick=Math.round((at-alignedStart)*HZ),s=samples[tick];
     return {at,referenceColorBox:[x,y,w,h],tick:s?tick:null,boardX:s?.boardX??null,boardY:s?.boardY??null,pose:s?.pose??null};
@@ -17,5 +16,7 @@ export function compareReference(scenario,samples,metrics,reference,tolerance) {
       plateau={min,max,variation:max-min,withinTolerance:min>=tolerance.spinBoardLiftPixels[0]&&max<=tolerance.spinBoardLiftPixels[1]&&max-min<=tolerance.spinPlateauVariationPixels};
     }
   }
-  return {alignedStart,celebration,celebrationError,celebrationWithinTolerance:celebrationError!==null&&Math.abs(celebrationError)<=tolerance.celebrationSeconds,plateau,frames};
+  const camera=reference.observedColorCenterRangePixels==null?null:{observedColorCenterRangePixels:reference.observedColorCenterRangePixels,replayBoardRangePixels:metrics.lateralRangePixels,withinProvisionalTolerance:metrics.lateralRangePixels<=tolerance.carveAnchorRangePixels};
+  const approach=reference.approach?.map(o=>{const s=samples[Math.round((o.at-alignedStart)*HZ)];return {...o,replayProjectedWidth:s?.obstacleWidthPixels??null};})??null;
+  return {alignedStart,celebration,celebrationError,celebrationWithinTolerance:celebrationError===null?null:Math.abs(celebrationError)<=tolerance.celebrationSeconds,plateau,camera,approach,frames};
 }

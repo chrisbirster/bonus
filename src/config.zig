@@ -39,7 +39,7 @@ pub const Settings = struct {
     downhill_speed: f32 = 18.0,
     active_objects: f32 = 16.0,
     jump_duration: f32 = 0.7,
-    camera_follow: f32 = 0.42,
+    camera_follow: f32 = 0.96,
 
     pub fn get(self: Settings, key: Key) f32 {
         return switch (key) {

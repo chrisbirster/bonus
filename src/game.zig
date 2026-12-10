@@ -20,8 +20,8 @@ pub const row_spacing: f32 = 14;
 pub const track_half_width: f32 = 2.2;
 pub const steering_speed: f32 = 3.1;
 pub const steering_response: f32 = 20;
-pub const camera_follow: f32 = 0.42;
-pub const camera_response: f32 = 10;
+pub const camera_follow: f32 = 0.96;
+pub const camera_response: f32 = 16;
 pub const camera_edge_limit: f32 = 0.68;
 pub const camera_air_edge_limit: f32 = 0.60;
 pub const scenery_spread: f32 = 2.4;
@@ -332,7 +332,11 @@ pub const Game = struct {
     fn constrainCamera(self: *Game) void {
         // A wider world must not put the board outside the viewport.
         // Follow more strongly only near the screen edges.
-        const limit = if (self.air > 0) camera_air_edge_limit else camera_edge_limit;
+        const edge_limit = if (self.air > 0) camera_air_edge_limit else camera_edge_limit;
+        // The original camera moves with the rider while the terrain banks.
+        // A high follow setting keeps the rider near center without restricting
+        // world-space steering. Lower tuning values retain wider screen travel.
+        const limit = @min(edge_limit, @max(0.085, (1 - self.settings.camera_follow) * self.settings.field_width / 2));
         self.camera_x = std.math.clamp(self.camera_x, self.x - limit, self.x + limit);
     }
 
@@ -505,7 +509,7 @@ test "wider slope reaches sides quickly and camera leaves room to carve" {
     for (&g.objects) |*o| o.x = 4;
     for (0..60) |_| g.update(1.0 / 60.0, right);
     try std.testing.expectApproxEqAbs(track_half_width, g.x, 0.001);
-    try std.testing.expect(g.x - g.camera_x > 0.4);
+    try std.testing.expect(g.x - g.camera_x > 0 and g.x - g.camera_x < 0.10);
     for (0..120) |_| g.update(1.0 / 60.0, left);
     try std.testing.expectApproxEqAbs(-track_half_width, g.x, 0.001);
 }
@@ -667,4 +671,39 @@ test "boulder contact after jump expires is still a wipeout" {
     g.update(dt, jump);
     for (0..100) |_| g.update(dt, 0);
     try std.testing.expect(g.crashed and g.air == 0);
+}
+
+test "reference camera tracking holds screen position without narrowing the slope" {
+    var g: Game = .{};
+    for (&g.objects) |*o| o.x = 5;
+    var lo: f32 = 400;
+    var hi: f32 = 400;
+    for (0..240) |i| {
+        g.update(1.0 / 120.0, if (i < 120) right else left);
+        const cam: camera.Camera = .{ .x = g.camera_x };
+        const board = cam.project(.{ .x = g.x, .y = 0, .z = 0 }).?;
+        lo = @min(lo, board.x);
+        hi = @max(hi, board.x);
+    }
+    try std.testing.expectApproxEqAbs(-track_half_width, g.x, 0.001);
+    try std.testing.expect(hi - lo < 80);
+}
+
+test "every threshold advances and wipeout restart restores first level" {
+    var g: Game = .{};
+    for (level.targets[0..9], 0..) |threshold, i| {
+        g.progress.number = @intCast(i + 1);
+        g.score = threshold - 1;
+        for (&g.objects) |*o| o.enabled = false;
+        for (0..12) |_| g.update(1.0 / 120.0, 0);
+        try std.testing.expectEqual(@as(u32, @intCast(i + 2)), g.progress.number);
+    }
+    g.score = 1000000;
+    g.update(0.05, 0);
+    try std.testing.expectEqual(@as(u32, 10), g.progress.number);
+    g.objects[0] = .{ .kind = .ice, .x = g.x, .z = 0.1 };
+    g.update(0.05, 0);
+    try std.testing.expect(g.crashed);
+    g.update(0, restart);
+    try std.testing.expect(!g.crashed and g.progress.number == 1 and g.score == 0);
 }

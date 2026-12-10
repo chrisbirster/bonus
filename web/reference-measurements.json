@@ -273,6 +273,180 @@
         ]
       ],
       "note": "Ramp launch, two inversion cycles, diagonal board between cycles; no recovered keyboard trace."
+    },
+    "forest-carve": {
+      "boxes": [
+        [
+          42,
+          374,
+          406,
+          160,
+          167
+        ],
+        [
+          42.125,
+          378,
+          394,
+          154,
+          179
+        ],
+        [
+          42.25,
+          374,
+          398,
+          160,
+          175
+        ],
+        [
+          42.375,
+          399,
+          385,
+          202,
+          188
+        ],
+        [
+          42.5,
+          374,
+          406,
+          159,
+          167
+        ],
+        [
+          42.625,
+          400,
+          393,
+          201,
+          180
+        ],
+        [
+          42.75,
+          400,
+          396,
+          201,
+          177
+        ],
+        [
+          42.875,
+          421,
+          392,
+          138,
+          181
+        ],
+        [
+          43,
+          422,
+          393,
+          142,
+          180
+        ],
+        [
+          43.125,
+          421,
+          391,
+          138,
+          182
+        ],
+        [
+          43.25,
+          422,
+          401,
+          141,
+          172
+        ],
+        [
+          43.375,
+          421,
+          400,
+          136,
+          173
+        ],
+        [
+          43.5,
+          422,
+          401,
+          142,
+          172
+        ],
+        [
+          43.625,
+          421,
+          392,
+          138,
+          181
+        ],
+        [
+          43.75,
+          422,
+          393,
+          142,
+          180
+        ],
+        [
+          43.875,
+          400,
+          385,
+          201,
+          188
+        ],
+        [
+          44,
+          400,
+          396,
+          201,
+          177
+        ],
+        [
+          44.125,
+          399,
+          393,
+          202,
+          180
+        ],
+        [
+          44.25,
+          374,
+          406,
+          161,
+          167
+        ],
+        [
+          44.375,
+          378,
+          394,
+          154,
+          179
+        ],
+        [
+          44.5,
+          400,
+          388,
+          200,
+          185
+        ],
+        [
+          44.625,
+          399,
+          385,
+          202,
+          188
+        ],
+        [
+          44.75,
+          401,
+          396,
+          200,
+          177
+        ],
+        [
+          44.875,
+          399,
+          393,
+          202,
+          180
+        ]
+      ],
+      "observedColorCenterRangePixels": 47.5,
+      "note": "24 red/blue color-box samples. Center variation includes stance shape changes; no recovered input trace. Replay has synthetic safe forest flanks."
     }
   },
   "tolerances": {
@@ -281,7 +455,8 @@
       60,
       115
     ],
-    "spinPlateauVariationPixels": 18
+    "spinPlateauVariationPixels": 18,
+    "carveAnchorRangePixels": 80
   },
   "limitations": [
     "Unknown original input trace and world coordinates.",
