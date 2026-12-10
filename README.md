@@ -81,3 +81,7 @@ The main gameplay systems are implemented as a reconstruction, not a verified ex
 5. Reproduce level progression, scoring, HUD and menu; add regression tests and mobile controls.
 
 Native build and real-browser verification are required before release. Confirm rights to the source-derived graphics before publishing a hosted game.
+
+## Side-by-side gameplay validation
+
+Open http://localhost:6969/validation.html after `npm run dev`. Load the original recording from disk, select a scenario, adjust the reference start, and play/step/scrub the synchronized comparison. Export JSON to share telemetry. The video stays local. `npm run test:gameplay` runs isolated deterministic WASM regressions; see [validation guide](docs/GAMEPLAY-VALIDATION.md).

@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {createReplay,summarize,HZ} from "../web/replay.js";
+const fixture=JSON.parse(await readFile(new URL("../web/reference-gameplay.json",import.meta.url),"utf8"));
+const module=await WebAssembly.compile(await readFile(new URL("../web/game.wasm",import.meta.url)));
+const env=Object.fromEntries(WebAssembly.Module.imports(module).map(i=>[i.name,(...args)=>assert.ok(args.every(Number.isFinite))]));
+const game=(await WebAssembly.instantiate(module,{env})).exports;
+const replay=createReplay(game), reports={};
+for(const s of fixture.scenarios){
+  replay.reset(s);const end=Math.round(s.seconds*HZ);replay.seek(end);
+  const samples=replay.samples, summary=summarize(samples);
+  assert.equal(samples.length,end+1);
+  assert.ok(samples.every(v=>Object.values(v).every(x=>typeof x!=="number"||Number.isFinite(x))));
+  replay.seek(0);replay.seek(end);assert.deepEqual(replay.samples,samples,"non-deterministic seek "+s.id);
+  reports[s.id]={...summary,final:samples.at(-1)};
+}
+for(const id of ["rock-crash","tree-crash"]) {
+  assert.ok(reports[id].final.crashed);
+  assert.ok(Math.abs(reports[id].crash-.5)<.03);
+  assert.equal(reports[id].trickPoints,0);
+}
+for(const id of ["straight","carve-left","carve-right","reverse","rock-spin","ramp","spin","720","flip","combo"])assert.equal(reports[id].final.crashed,false,id);
+assert.ok(reports["carve-left"].final.x<0);
+assert.ok(reports["carve-right"].final.x>0);
+assert.ok(reports.reverse.final.x<reports["carve-right"].final.x);
+assert.ok(Math.abs(reports["carve-left"].maxBankDegrees-reports["carve-right"].maxBankDegrees)<.001);
+assert.ok(reports["rock-spin"].takeoff<.5);
+assert.equal(reports["rock-spin"].trickPoints,1000);
+assert.equal(reports.ramp.trickPoints,1000);
+assert.equal(reports.spin.trickPoints,1000);
+assert.equal(reports["720"].trickPoints,2000);
+assert.equal(reports.flip.trickPoints,1500);
+assert.equal(reports.combo.trickPoints,3000);
+assert.deepEqual(reports.spin.poseOrder,[4,7,5,6]);
+assert.deepEqual(reports["720"].poseOrder,[4,7,5,6,4,7,5,6]);
+assert.ok(reports.spin.celebration>reports.spin.landing);
+assert.ok(reports.combo.celebration>reports.combo.landing);
+for(const s of fixture.scenarios.filter(s=>s.reference)){
+  const actual=reports[s.id],range=s.reference.visibleSequenceSeconds;
+  console.log("Reference diagnostic",s.id,{observedSeconds:range,replaySeconds:actual.visibleSequenceSeconds,withinObserved:actual.visibleSequenceSeconds>=range[0]&&actual.visibleSequenceSeconds<=range[1],poseOrder:actual.poseOrder,celebration:actual.celebration});
+}
+console.log("Gameplay regression passed:",Object.keys(reports).length,"deterministic scenarios");

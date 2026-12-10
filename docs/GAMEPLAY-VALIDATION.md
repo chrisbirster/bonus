@@ -1,0 +1,9 @@
+# Gameplay validation
+
+Run npm run dev and open /validation.html. Choose your local original recording (Dec 9 12:30:46 PM) and select Boulder jump / 360 or Double backflip + grab. Preset offsets align approximate observed events. Use the reference start field to align takeoff or landing visually. Frame buttons advance two 120 Hz simulation ticks (1/60 sec); video seek granularity depends on encoding. Playback is time-aligned, not input-identical. Select other scenarios to isolate movement, collisions, ramps and tricks. Export JSON after comparison; original footage is not uploaded or stored in the repo.
+
+The lab uses the same renderer module as the game and a separate WASM instance. It resets default tuning for repeatability; it does not affect the live game's high score or tuning. Telemetry includes phase, pose, airtime, physical elevation, projected lift, bank, lateral position, nearest forward obstacle distance and event flags. Event flags: 1 takeoff, 2 land, 4 crash, 8 score, 16 level.
+
+npm run test:gameplay builds and runs all 12 scenarios against real WASM, checking determinism, collision outcomes, trick rewards, pose order and camera symmetry. Reference timing diagnostics are reported separately from regression assertions: the original input stream is unknown, and the sampled intervals cannot establish exact physics. No exact original pixel baseline is claimed. The fixture records only observed time landmarks from the prior recording audit; scenarios without measured evidence have null reference values. The current 360 pose sequence is expected to include the observed rear-facing return during airborne recovery, but precise hold duration and landing timing must be compared visually.
+
+Next: use the lab to align the actual boulder-spin and double-flip clips, record per-event deviations and normalized screen coordinates, then tune one subsystem at a time. Add measured reference tolerances only after the comparison is reliable.

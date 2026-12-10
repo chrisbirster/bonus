@@ -3,6 +3,7 @@ const config = @import("config.zig");
 const camera = @import("camera.zig");
 const ramp = @import("render/ramp.zig");
 const collision = @import("collision.zig");
+const telemetry = @import("debug/telemetry.zig");
 
 // The browser provides these primitives. Zig controls all drawing decisions.
 extern "env" fn rect(x: f32, y: f32, w: f32, h: f32, rgb: u32) void;
@@ -103,6 +104,8 @@ export fn toggle_debug() u32 {
 export fn is_riding() u32 {
     return @intFromBool(!state.crashed and !state.paused and state.air <= 0);
 }
+export fn validation_setup(scenario: u32) u32 { return @intFromBool(telemetry.setup(&state, scenario)); }
+export fn validation_read(id: u32) f32 { return telemetry.read(&state, id); }
 export fn get_steer() f32 { return state.steer; }
 export fn get_score() u32 { return state.score; }
 export fn is_finished() u32 { return @intFromBool(state.crashed); }

@@ -1,0 +1,215 @@
+{
+  "schemaVersion": 1,
+  "hz": 120,
+  "reference": "Screen Recording 2026-12-09 at 12.30.46 PM.mov",
+  "notes": "Observed video landmarks are approximate; scripted inputs and isolated course layouts are synthetic, not recovered original inputs. Unmeasured targets are null.",
+  "scenarios": [
+    {
+      "id": "straight",
+      "label": "Straight downhill",
+      "setup": 0,
+      "seconds": 2,
+      "reference": null,
+      "inputs": []
+    },
+    {
+      "id": "carve-left",
+      "label": "Left carve",
+      "setup": 1,
+      "seconds": 1,
+      "reference": null,
+      "inputs": [
+        {
+          "from": 1,
+          "to": 90,
+          "bits": 1
+        }
+      ]
+    },
+    {
+      "id": "carve-right",
+      "label": "Right carve",
+      "setup": 1,
+      "seconds": 1,
+      "reference": null,
+      "inputs": [
+        {
+          "from": 1,
+          "to": 90,
+          "bits": 2
+        }
+      ]
+    },
+    {
+      "id": "reverse",
+      "label": "Direction reversal",
+      "setup": 1,
+      "seconds": 1.5,
+      "reference": null,
+      "inputs": [
+        {
+          "from": 1,
+          "to": 60,
+          "bits": 2
+        },
+        {
+          "from": 61,
+          "to": 120,
+          "bits": 1
+        }
+      ]
+    },
+    {
+      "id": "rock-spin",
+      "label": "Boulder jump / 360",
+      "setup": 2,
+      "seconds": 1.75,
+      "reference": {
+        "start": 74.125,
+        "landmarks": [
+          {
+            "at": 74.625,
+            "label": "Rear crouch",
+            "pose": 4
+          },
+          {
+            "at": 74.75,
+            "label": "Side",
+            "pose": null
+          },
+          {
+            "at": 74.875,
+            "label": "Front",
+            "pose": 5
+          },
+          {
+            "at": 75,
+            "label": "Opposite side",
+            "pose": null
+          },
+          {
+            "at": 75.125,
+            "label": "Rear crouch",
+            "pose": 4
+          },
+          {
+            "at": 75.25,
+            "label": "Arms raised / score",
+            "pose": 1
+          }
+        ],
+        "visibleSequenceSeconds": [
+          0.5,
+          0.75
+        ],
+        "score": 1000
+      },
+      "inputs": [
+        {
+          "from": 51,
+          "to": 51,
+          "bits": 40
+        }
+      ]
+    },
+    {
+      "id": "rock-crash",
+      "label": "Boulder without jump",
+      "setup": 2,
+      "seconds": 1.25,
+      "reference": null,
+      "inputs": []
+    },
+    {
+      "id": "ramp",
+      "label": "Automatic ramp launch",
+      "setup": 3,
+      "seconds": 1.75,
+      "reference": null,
+      "inputs": []
+    },
+    {
+      "id": "spin",
+      "label": "360 on clear snow",
+      "setup": 1,
+      "seconds": 1.4,
+      "reference": null,
+      "inputs": [
+        {
+          "from": 1,
+          "to": 1,
+          "bits": 40
+        }
+      ]
+    },
+    {
+      "id": "720",
+      "label": "720",
+      "setup": 1,
+      "seconds": 1.8,
+      "reference": null,
+      "inputs": [
+        {
+          "from": 1,
+          "to": 1,
+          "bits": 264
+        }
+      ]
+    },
+    {
+      "id": "flip",
+      "label": "Backflip",
+      "setup": 1,
+      "seconds": 1.4,
+      "reference": null,
+      "inputs": [
+        {
+          "from": 1,
+          "to": 1,
+          "bits": 72
+        }
+      ]
+    },
+    {
+      "id": "combo",
+      "label": "Double backflip + grab",
+      "setup": 1,
+      "seconds": 1.8,
+      "reference": {
+        "start": 97.375,
+        "landmarks": [
+          {
+            "at": 97.5,
+            "label": "Visible inversion sequence begins",
+            "pose": null
+          },
+          {
+            "at": 98.75,
+            "label": "Arms raised",
+            "pose": 1
+          }
+        ],
+        "visibleSequenceSeconds": [
+          1.125,
+          1.375
+        ],
+        "score": null
+      },
+      "inputs": [
+        {
+          "from": 1,
+          "to": 1,
+          "bits": 520
+        }
+      ]
+    },
+    {
+      "id": "tree-crash",
+      "label": "Tree contact",
+      "setup": 4,
+      "seconds": 1.25,
+      "reference": null,
+      "inputs": []
+    }
+  ]
+}
