@@ -48,6 +48,13 @@ try {
   assert.equal(await evaluate('document.querySelector("#scenario").options.length'),13);
   assert.equal(await evaluate('JSON.parse(document.querySelector("#metrics").textContent).metrics.trickPoints'),1000);
   assert.ok(await evaluate('JSON.parse(document.querySelector("#metrics").textContent).measured.meanAbsoluteSizeDelta.every(Number.isFinite)'));
+  const visualReports={};
+  async function captureReport(name){
+    const report=await evaluate('({summary:JSON.parse(document.querySelector("#metrics").textContent),frames:JSON.parse(document.querySelector("#measurements").dataset.frames)})');
+    visualReports[name]=report;
+    console.log("Rendered reference comparison",name,JSON.stringify(report.frames.map(f=>({at:f.at,ref:f.referenceColorBox,actual:f.replayColorBox??null,pose:f.pose}))));
+  }
+  await captureReport("rock-spin");
   // Use a local real recording when supplied, without committing/uploading it.
   // Otherwise a synthetic two-second browser-generated video tests the file
   // input and video-to-canvas path (not fidelity to original gameplay).
@@ -74,6 +81,7 @@ try {
   assert.equal(await evaluate('JSON.parse(document.querySelector("#telemetry").textContent).tick'),2);
   await evaluate('document.querySelector("#scenario").value="combo";document.querySelector("#scenario").dispatchEvent(new Event("change"))');
   assert.equal(await evaluate('JSON.parse(document.querySelector("#metrics").textContent).metrics.trickPoints'),3000);
+  await captureReport("combo");
   await evaluate('document.querySelector("#timeline").value=80;document.querySelector("#timeline").dispatchEvent(new Event("input"))');
   assert.equal(await evaluate('JSON.parse(document.querySelector("#telemetry").textContent).tick'),80);
   // Assert the real canvas draws nonblank distinct pixels, not just a mock draw call.
@@ -84,6 +92,8 @@ try {
   await writeFile(join(out,"validation-combo.png"),Buffer.from(image.data,"base64"));
   await evaluate('document.querySelector("#scenario").value="forest-carve";document.querySelector("#scenario").dispatchEvent(new Event("change"))');
   assert.equal(await evaluate('JSON.parse(document.querySelector("#metrics").textContent).measured.camera.withinProvisionalTolerance'),true);
+  await captureReport("forest-carve");
+  await writeFile(join(out,"rendered-reference-metrics.json"),JSON.stringify(visualReports,null,2));
   await evaluate('document.querySelector("#lab-camera_follow").value=.42;document.querySelector("#apply-tuning").click()');
   assert.ok(await evaluate('JSON.parse(document.querySelector("#metrics").textContent).measured.camera.replayBoardRangePixels>80'));
   await evaluate('document.querySelector("#reset-tuning").click()');

@@ -76,6 +76,8 @@ async function start() {
     }
     report={schemaVersion:3,scenario:scenario.id,reference,metrics,comparison,measured,samples,tuning:replay.tuning};
     $("metrics").textContent=JSON.stringify({metrics,comparison,measured:measured?{...measured,frames:undefined}:null},null,2);
+    // Retain the full numeric comparison for browser regression and export.
+    $("measurements").dataset.frames=JSON.stringify(measured?.frames??[]);
     $("measurements").textContent=measured?measured.frames.map(f=>f.at.toFixed(3)+"s | original red/blue bounds "+f.referenceColorBox.join(", ")+" | replay board "+(f.boardY===null?"outside replay":f.boardX.toFixed(1)+", "+f.boardY.toFixed(1))+" | replay color box "+(f.replayColorBox?.join(", ")??"—")+" | size delta "+(f.sizeDelta?.join(", ")??"—")+" | pose "+(f.pose??"—")).join("\n"):"No measured reference for this scenario.";
     $("landmarks").replaceChildren();
     if(!reference) $("landmarks").textContent="No measured reference yet. Adjust start time manually.";
