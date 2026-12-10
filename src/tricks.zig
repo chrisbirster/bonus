@@ -18,6 +18,17 @@ pub fn requested(keys: u32) ?Trick {
     return null;
 }
 
+// A Space edge carries a snapshot of the arrow keys when the host supplies
+// one; native/replay inputs can simply combine Space with held left/right.
+pub const direction_captured: u32 = 4096;
+pub fn direction(keys: u32) u32 {
+    return if (keys & direction_captured != 0) (keys >> 10) & 3 else keys & 3;
+}
+pub fn contextual(keys: u32) Trick {
+    const d = direction(keys);
+    return if (d == 1 or d == 2) .spin else .flip;
+}
+
 pub fn duration(kind: Trick) f32 {
     return switch (kind) {
         .spin => 0.60,
@@ -47,6 +58,7 @@ pub const Sequence = struct {
     elapsed: f32 = 0,
     delay: f32 = 0,
     automatic: bool = false,
+    reverse_spin: bool = false,
     result: Result = .{},
 
     pub fn begin(ramp: bool) Sequence {
@@ -115,7 +127,7 @@ pub const Sequence = struct {
                 const p = phase - @floor(phase);
                 // 24 fps reference samples: longer rear and side holds,
                 // brief front and opposite side, then rear-facing recovery.
-                break :blk if (p < 0.24) @as(u32, 4) else if (p < 0.60) 7 else if (p < 0.67) 5 else if (p < 0.74) 6 else 4;
+                break :blk if (p < 0.24) @as(u32, 4) else if (p < 0.60) (if (self.reverse_spin) @as(u32, 6) else 7) else if (p < 0.67) 5 else if (p < 0.74) (if (self.reverse_spin) @as(u32, 7) else 6) else 4;
             },
             .flip => blk: {
                 const frames = [_]u32{ 8, 9, 11, 10 };
@@ -186,4 +198,13 @@ test "spin holds measured asymmetric poses and returns rear-facing" {
     try std.testing.expectEqual(@as(?u32, 6), sequence.pose());
     sequence.advance(0.12);
     try std.testing.expectEqual(@as(?u32, 4), sequence.pose());
+}
+
+test "Space selects flip or directional spin from captured arrow keys" {
+    try std.testing.expectEqual(Trick.flip, contextual(8));
+    try std.testing.expectEqual(Trick.spin, contextual(8 | 1));
+    try std.testing.expectEqual(Trick.spin, contextual(8 | 2));
+    try std.testing.expectEqual(Trick.flip, contextual(8 | 3));
+    try std.testing.expectEqual(Trick.flip, contextual(8 | 1 | direction_captured));
+    try std.testing.expectEqual(@as(u32, 2), direction(8 | direction_captured | (2 << 10)));
 }

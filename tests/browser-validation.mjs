@@ -46,7 +46,7 @@ try {
   await cdp("Runtime.enable");await cdp("Page.enable");
   await cdp("Page.navigate",{url:url+"/validation.html"});
   await until('document.documentElement.dataset.validationReady==="true"');
-  assert.equal(await evaluate('document.querySelector("#scenario").options.length'),13);
+  assert.equal(await evaluate('document.querySelector("#scenario").options.length'),18);
   assert.equal(await evaluate('JSON.parse(document.querySelector("#metrics").textContent).metrics.trickPoints'),1000);
   assert.ok(await evaluate('JSON.parse(document.querySelector("#metrics").textContent).measured.meanAbsoluteSizeDelta.every(Number.isFinite)'));
   const visualReports={};

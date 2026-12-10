@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 const bytes = await readFile(new URL("../web/game.wasm",import.meta.url));
 const module = await WebAssembly.compile(bytes);
-let calls = 0, hudArgs, pivot, rider, trick;
+let calls = 0, hudArgs, pivot, rider, trick, iceDrawn=false;
 const env=Object.fromEntries(WebAssembly.Module.imports(module).map(i=>{
   assert.equal(i.module,"env");
   assert.equal(i.kind,"function");
@@ -12,6 +12,7 @@ const env=Object.fromEntries(WebAssembly.Module.imports(module).map(i=>{
     if(i.name==="hud")hudArgs=args;
     if(i.name==="world_begin")pivot=args;
     if(i.name==="rider_sprite")rider=args;
+    if(i.name==="sprite"&&args[0]===14)iceDrawn=true;
     if(i.name==="trick_text")trick=args;
   }];
 }));
@@ -50,7 +51,7 @@ function replay(key, frames) {
   }
   return samples;
 }
-const spin = replay(32,132);
+const spin = replay(1,132);
 for(const [frame,id] of [[12,4],[33,7],[49,5],[54,6],[65,4]]) assert.equal(spin[frame-1].id,id);
 assert.deepEqual(trick,[1,0,0,0,1,1000]);
 assert.ok(spin[47].y < pivot[2]-45);
@@ -66,4 +67,6 @@ assert.ok(Math.abs(pivot[2]-rider[2])<.001);
 for(let i=0;i<24;i++)game.update(1/120,1);
 game.render();assert.ok(pivot[0]>0);
 assert.ok(Math.abs(pivot[2]-rider[2])<.001);
+// Verify the actual blue ice-mound atlas sprite is rendered in the isolated boulder fixture.
+iceDrawn=false;assert.equal(game.validation_setup(2),1);game.render();assert.equal(iceDrawn,true);
 console.log("WASM smoke passed", {drawCalls:calls, spinSamples:spin.length, comboSamples:combo.length});

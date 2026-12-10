@@ -107,6 +107,7 @@ pub const Game = struct {
     debug_draw: bool = false,
     crash_time: f32 = 0,
     jump_buffer: f32 = 0,
+    jump_buffer_keys: u32 = 0,
     events: u32 = 0,
     x: f32 = 0,
     steer: f32 = 0,
@@ -148,19 +149,28 @@ pub const Game = struct {
         }
         if (self.paused) return;
         const dt = std.math.clamp(dt_raw, 0, 0.05);
-        if (keys & jump != 0 and self.air > 0) self.jump_buffer = 0.10;
+        if (keys & jump != 0 and self.air > 0) {
+            self.jump_buffer = 0.10;
+            self.jump_buffer_keys = keys;
+        }
         self.jump_buffer = @max(0, self.jump_buffer - dt);
         self.animation_state.advance(dt);
+        var started = false;
         if ((keys & jump != 0 or self.jump_buffer > 0) and self.air == 0) {
+            const intent = if (keys & jump != 0) keys else self.jump_buffer_keys;
             self.jump_buffer = 0;
-            self.events |= 1;
-            self.air = self.settings.jump_duration;
-            self.airtime = self.settings.jump_duration;
-            self.ramp_trick = false;
-            self.spin_flight = false;
-            self.sequence = tricks.Sequence.begin(false);
-            self.animation_state.begin();
-            self.pending_low_hit = 0;
+            self.jump_buffer_keys = 0;
+            // Space on the ramp approach uses the same launch as its lip,
+            // not an unrelated jump that accidentally suppresses the ramp.
+            var on_ramp = false;
+            for (self.activeObjects()) |o| {
+                if (o.enabled and o.kind == .ramp and o.z > 0 and o.z <= ramp.length and @abs(o.x - self.x) < ramp.half_width) {
+                    on_ramp = true;
+                    break;
+                }
+            }
+            self.beginFlight(intent, on_ramp);
+            started = true;
         }
         const target: f32 = if (keys & left != 0 and keys & right == 0) -1 else if (keys & right != 0 and keys & left == 0) 1 else 0;
         const previous_x = self.x;
@@ -181,7 +191,7 @@ pub const Game = struct {
         }
         self.bank += (self.steer * -self.settings.bankRadians() - self.bank) * (1 - @exp(-dt * 9));
         self.message_time = @max(0, self.message_time - dt);
-        if (self.air > 0) {
+        if (self.air > 0 and !started) {
             if (tricks.requested(keys)) |kind| self.requestTrick(kind);
         }
         const air_before = self.air;
@@ -214,15 +224,7 @@ pub const Game = struct {
                 const remaining = @max(0, air_before - contact_time);
                 if (object.kind == .ramp) {
                     if (remaining > 0 or self.air > 0) continue;
-                    self.events |= 1;
-                    self.air = ramp_air;
-                    self.airtime = ramp_air;
-                    self.ramp_trick = true;
-                    self.spin_flight = true;
-                    self.sequence = tricks.Sequence.begin(true);
-                    self.animation_state.begin();
-                    // A trick pressed on the takeoff frame also counts.
-                    if (tricks.requested(keys)) |kind| self.requestTrick(kind);
+                    self.beginFlight(keys, true);
                 } else if (collision.isLow(object.kind)) {
                     // Boulders use the original arcade rule: a jump that is
                     // active at contact clears the rock. The rendered parabola
@@ -294,6 +296,24 @@ pub const Game = struct {
                 self.objects[index + 1] = pair[1];
             }
         }
+    }
+
+    fn beginFlight(self: *Game, keys: u32, from_ramp: bool) void {
+        self.events |= 1;
+        self.air = if (from_ramp) ramp_air else self.settings.jump_duration;
+        self.airtime = self.air;
+        self.ramp_trick = from_ramp;
+        self.spin_flight = false;
+        self.sequence = tricks.Sequence.begin(false);
+        self.sequence.result.ramp = from_ramp;
+        self.animation_state.begin();
+        self.pending_low_hit = 0;
+        const explicit = tricks.requested(keys);
+        const kind = explicit orelse tricks.contextual(keys);
+        self.requestTrick(kind);
+        self.sequence.reverse_spin = explicit == null and tricks.direction(keys) == 2;
+        // Keep early explicit overrides available for isolated test replays.
+        self.sequence.automatic = from_ramp and explicit == null;
     }
 
     fn requestTrick(self: *Game, kind: tricks.Trick) void {
@@ -373,7 +393,7 @@ test "ramp launches and landing awards points" {
     g.update(0.05, 0);
     try std.testing.expect(g.air > 0);
     for (0..20) |_| g.update(0.05, 0);
-    try std.testing.expectEqual(@as(u32, 1000), g.last_points);
+    try std.testing.expectEqual(@as(u32, 1500), g.last_points);
 }
 
 test "obstacle collision and reset" {
@@ -706,4 +726,37 @@ test "every threshold advances and wipeout restart restores first level" {
     try std.testing.expect(g.crashed);
     g.update(0, restart);
     try std.testing.expect(!g.crashed and g.progress.number == 1 and g.score == 0);
+}
+
+test "Space alone and Space plus arrows perform tricks on blue ice mounds and ramps" {
+    const cases = [_]struct { keys: u32, move: tricks.Trick, points: u32 }{
+        .{ .keys = jump, .move = .flip, .points = 1500 },
+        .{ .keys = jump | left, .move = .spin, .points = 1000 },
+        .{ .keys = jump | right, .move = .spin, .points = 1000 },
+    };
+    for ([_]Kind{ .ice, .ramp }) |kind| {
+        for (cases) |entry| {
+            var g: Game = .{};
+            for (&g.objects) |*o| o.x = 5;
+            g.objects[0] = .{ .kind = kind, .x = 0, .z = 0.1 };
+            g.update(1.0 / 120.0, entry.keys);
+            try std.testing.expect(!g.crashed and g.air > 0);
+            try std.testing.expectEqual(@as(?tricks.Trick, entry.move), g.sequence.active);
+            try std.testing.expectEqual(kind == .ramp, g.ramp_trick);
+            try std.testing.expectEqual(entry.keys & right != 0, g.sequence.reverse_spin);
+            for (0..150) |_| g.update(1.0 / 120.0, 0);
+            try std.testing.expect(!g.crashed and g.air == 0);
+            try std.testing.expectEqual(entry.points, g.last_points);
+        }
+    }
+}
+test "Space on ramp approach starts ramp flight once and preserves chosen trick" {
+    var g: Game = .{};
+    for (&g.objects) |*o| o.x = 5;
+    g.objects[0] = .{ .kind = .ramp, .x = 0, .z = ramp.length * 0.75 };
+    g.update(1.0 / 120.0, jump);
+    try std.testing.expect(g.ramp_trick and g.sequence.active == .flip);
+    for (0..140) |_| g.update(1.0 / 120.0, 0);
+    try std.testing.expectEqual(@as(u32, 1500), g.last_points);
+    try std.testing.expectEqual(@as(u32, 1), g.last_result.actions);
 }

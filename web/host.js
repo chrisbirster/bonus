@@ -19,8 +19,8 @@ function drawMenu() {
   ctx.font="22px Arial"; ctx.fillText("Best score: "+best.toLocaleString("en-US"),400,236);
   ctx.fillStyle="#7dd8ff"; ctx.font="bold 30px Arial"; ctx.fillText(screen==="help"?"HOW TO PLAY":"Press Enter or Space to start",400,300);
   ctx.fillStyle="#fff"; ctx.font="20px Arial";
-  ctx.fillText("← → / A D: carve   ·   Space: jump",400,350);
-  ctx.fillText("Z: 360   X: flip   C: grab   V: 720   B: double flip + grab",400,382);
+  ctx.fillText("← → / A D: carve   ·   Space: jump + trick",400,350);
+  ctx.fillText("Space: backflip   ·   ← / → + Space: spin",400,382);
   ctx.fillText("Score points to advance. Level 10 has no limit.",400,414);
   ctx.fillText("P: pause   R: restart   F2: tune   F3: collision guides",400,446);
 }
@@ -65,8 +65,16 @@ async function start() {
   const keys = new Set();
   const touchHeld = new Map();
   let clock;
-  let reset = false, jump = false, pause = false, trick = 0;
-  function clearInput() { keys.clear(); touchHeld.clear(); clock?.clearEdges(); reset = jump = pause = false; trick = 0; }
+  let reset = false, jump = 0, pause = false;
+  function steeringBits() {
+    let held=(keys.has("ArrowLeft")||keys.has("KeyA")?1:0)|(keys.has("ArrowRight")||keys.has("KeyD")?2:0);
+    for(const bit of touchHeld.values()) held|=bit;
+    return held;
+  }
+  // Snapshot steering when Space is pressed, even if the arrow is released
+  // before the next animation frame / simulation tick.
+  function pressJump(){jump=8|4096|(steeringBits()<<10);}
+  function clearInput() { keys.clear(); touchHeld.clear(); clock?.clearEdges(); reset = pause = false; jump = 0; }
   const tuning = mountTuning(game,clearInput);
   clock = makeClock((dt,bits)=>game.update(dt,bits));
   function begin() {
@@ -88,13 +96,12 @@ async function start() {
       button.setPointerCapture(event.pointerId);
       const bit=Number(button.dataset.gameKey);
       if(bit===1||bit===2) touchHeld.set(event.pointerId,bit);
-      else if(bit===8) jump=true;
+      else if(bit===8) pressJump();
       else if(bit===16) pause=true;
-      else trick|=bit;
     });
     for(const name of ["pointerup","pointercancel","lostpointercapture"]) button.addEventListener(name,event=>touchHeld.delete(event.pointerId));
   }
-  const recognized = new Set(["ArrowLeft","ArrowRight","KeyA","KeyD","KeyR","Space","KeyP","KeyZ","KeyX","KeyC","KeyV","KeyB","Enter","Escape","F3"]);
+  const recognized = new Set(["ArrowLeft","ArrowRight","KeyA","KeyD","KeyR","Space","KeyP","Enter","Escape","F3"]);
   window.addEventListener("keydown", event => {
     if (event.code === "F2") {
       event.preventDefault();
@@ -114,13 +121,8 @@ async function start() {
     keys.add(event.code);
     if (!event.repeat) {
       if (event.code === "KeyR") reset = true;
-      if (event.code === "Space") jump = true;
+      if (event.code === "Space") pressJump();
       if (event.code === "KeyP") pause = true;
-      if (event.code === "KeyZ") trick |= 32;
-      if (event.code === "KeyX") trick |= 64;
-      if (event.code === "KeyC") trick |= 128;
-      if (event.code === "KeyV") trick |= 256;
-      if (event.code === "KeyB") trick |= 512;
     }
   });
   window.addEventListener("keyup", event => keys.delete(event.code));
@@ -128,10 +130,9 @@ async function start() {
   document.addEventListener("visibilitychange",()=>{clearInput();clock.reset();audio.riding(false);});
   function frame(now) {
     if(screen==="playing" && !document.hidden) {
-      let held=(keys.has("ArrowLeft")||keys.has("KeyA")?1:0)|(keys.has("ArrowRight")||keys.has("KeyD")?2:0);
-      for(const bit of touchHeld.values()) held|=bit;
-      const edges=(reset?4:0)|(jump?8:0)|(pause?16:0)|trick;
-      reset=jump=pause=false; trick=0;
+      const held=steeringBits();
+      const edges=(reset?4:0)|jump|(pause?16:0);
+      reset=pause=false; jump=0;
       clock.tick(now,held,edges);
       audio.events(game.take_events());
       audio.riding(Boolean(game.is_riding()),game.get_steer());
