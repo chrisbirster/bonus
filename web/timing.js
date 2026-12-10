@@ -48,7 +48,17 @@ async function start(){
   game.init();
   let settings,run,rows,tick=0,playing=false,practice=false,last=null,frac=0,pressed=0,manualSamples=[],manualPress=null;
   const inputs=["kind","direction","offset","speed","duration","scale"];
-  function config(){return Object.fromEntries(inputs.map(k=>[k,Number($(k).value)]));}
+  function config(){
+    const settings=Object.fromEntries(inputs.map(k=>{
+      const e=$(k);let v=Number(e.value);
+      if(e.type==="number"){
+        v=Math.max(Number(e.min),Math.min(Number(e.max),Number.isFinite(v)?v:Number(e.defaultValue)));
+        e.value=v;
+      }
+      return [k,v];
+    }));
+    return settings;
+  }
   function stop(){playing=false;last=null;frac=0;$("play").textContent="Play replay";}
   function rebuild(){
     stop();practice=false;settings=config();
@@ -59,7 +69,7 @@ async function start(){
       b.textContent=row.lead%100===0?String(row.lead):"";
       b.title=row.lead+" ms lead · "+row.classification+" · "+row.points+" points";
       b.setAttribute("aria-label",b.title);b.dataset.lead=row.lead;
-      b.addEventListener("click",()=>{$("lead").value=row.lead;select();});
+      b.addEventListener("click",()=>{$("no-jump").checked=false;$("lead").value=row.lead;select();});
       $("sweep").append(b);
     }
     const good=rows.filter(r=>r.classification==="success");
@@ -77,7 +87,7 @@ async function start(){
   }
   function drawPlan(s){
     map.clearRect(0,0,420,260);map.fillStyle="#eaf6ff";map.fillRect(0,0,420,260);
-    const x=v=>210+v*120,y=z=>218-z*7;
+    const x=v=>210+v*120,y=z=>218-z*(195/(settings.speed*CONTACT));
     map.strokeStyle="#899eae";map.setLineDash([5,4]);map.beginPath();map.moveTo(210,10);map.lineTo(210,250);map.stroke();map.setLineDash([]);
     const yy=y(s.z),xx=x(s.targetX);
     map.fillStyle=settings.kind===0?"#65bed7":"#e8a3b1";
@@ -92,8 +102,10 @@ async function start(){
     $("timeline").value=s.tick;$("time").textContent=s.time.toFixed(3)+" s";
     const ms=Math.round(s.z/settings.speed*1000);
     $("countdown").textContent=ms>0?ms+" ms until contact":s.contact?outcomes[s.contact]:"Past contact line";
-    const active=practice?manualPress:run.press;
-    $("live").textContent="Space: "+(active?"registered at "+active.time.toFixed(3)+" s":"not pressed")+" · "+phases[s.phase]+" · pose "+s.pose+" · "+s.points+" points";
+    const scheduled=practice?manualPress:run.press;
+    const active=scheduled&&s.tick>=scheduled.tick;
+    const pressState=active?(s.tick===scheduled.tick?"PRESS NOW at "+scheduled.time.toFixed(3)+" s":"pressed at "+scheduled.time.toFixed(3)+" s"):"not pressed yet";
+    $("live").textContent="Space: "+pressState+" · "+phases[s.phase]+" · pose "+s.pose+" · "+s.points+" points";
     $("live").dataset.pressed=String(!!active);
     $("geometry").textContent="Obstacle z "+s.z.toFixed(2)+" · rider x "+s.x.toFixed(3)+" · hit half-width "+s.radius.toFixed(3)+" · visual half-width "+s.visualRadius.toFixed(3);
   }
@@ -104,7 +116,7 @@ async function start(){
     display(run.samples[tick]);
   }
   function beginPractice(){
-    stop();practice=true;setupTiming(game,settings);manualSamples=[timingSample(game,0)];manualPress=null;pressed=0;tick=0;playing=true;$("play").textContent="Stop practice";$("slope").focus();
+    stop();keys.clear();practice=true;setupTiming(game,settings);manualSamples=[timingSample(game,0)];manualPress=null;pressed=0;tick=0;playing=true;$("play").textContent="Stop practice";$("slope").focus();
     $("result").textContent="Practice: press Space when ready. Direction uses the selected mode (or held arrow).";
     display(manualSamples[0]);
   }
@@ -132,7 +144,8 @@ async function start(){
         if(practice){
           for(let i=0;i<n&&tick<Math.round(END*HZ);i++){game.update(1/HZ,pressed);pressed=0;manualSamples.push(timingSample(game,++tick,game.take_events()>>>0));}
           display(manualSamples.at(-1));
-          if(tick>=Math.round(END*HZ)){stop();const s=manualSamples.at(-1);$("result").textContent="Practice result: "+outcomes[s.contact]+" · "+s.points+" trick points · "+(manualPress?Math.round(manualPress.z/settings.speed*1000)+" ms lead":"no Space press");}
+          if(tick>=Math.round(END*HZ)){stop();const s=manualSamples.at(-1);$("result").textContent="Practice result: "+outcomes[s.contact]+" · "+s.points+" trick points · "+(manualPress?Math.round(manualPress.z/settings.speed*1000)+" ms lead":"no Space press");
+          $("details").textContent=JSON.stringify({pressSeconds:manualPress?.time??null,pressDistance:manualPress?.z??null,contactSeconds:s.contact?s.contactDistance/settings.speed:null,lateralError:s.contact?s.contactX:null,airAtContact:s.contact?s.contactAir:null,points:s.points},null,2);}
         }else{tick=Math.min(Math.round(END*HZ),tick+n);show();if(tick>=Math.round(END*HZ))stop();}
       }
     }

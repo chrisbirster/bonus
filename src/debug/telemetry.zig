@@ -89,6 +89,11 @@ pub fn timingSetup(state: *game.Game, kind: u32, offset: f32, speed: f32, durati
     state.settings.set(.downhill_speed, speed);
     state.settings.set(.jump_duration, duration);
     state.settings.set(.boulder_scale, scale);
+    // Keep disabled rows beyond the entire slow/fast timing session so
+    // the normal recycler cannot introduce new obstacles.
+    for (&state.objects) |*o| {
+        if (!o.enabled) o.z = 1000;
+    }
     state.objects[0].x = std.math.clamp(offset, -1.5, 1.5);
     state.objects[0].z = state.settings.downhill_speed * 1.5;
     state.debug_draw = true;

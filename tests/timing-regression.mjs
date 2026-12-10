@@ -21,6 +21,12 @@ const ramp={...base,kind:1};
 assert.equal(runTiming(game,ramp,null).contact.contact,3);
 assert.equal(classify(runTiming(game,ramp,50),1),"success");
 assert.equal(classify(runTiming(game,ramp,300),1),"manual");
+for(const speed of [5,40]){
+  const fast=runTiming(game,{...base,speed},100);
+  assert.equal(fast.contact.contact,1);
+  assert.equal(fast.final.crashed,false);
+  assert.equal(fast.final.points,1500);
+}
 const rows=sweepTiming(game,base);
 assert.equal(rows.length,57);
 assert.ok(rows.some(r=>r.classification==="crash")&&rows.some(r=>r.classification==="success"));
