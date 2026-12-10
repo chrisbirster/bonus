@@ -27,3 +27,7 @@ The first browser comparison exposed a major mismatch: the recreated standing sp
 ### Browser discovery on macOS
 
 The browser runner detects standard Google Chrome, Chromium and Chrome for Testing bundles under `/Applications` and `~/Applications`, as well as command-line executables. If needed, run `CHROME_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" npm run test:browser`. No browser package is downloaded by npm. An explicit invalid override produces an error rather than silently using another browser.
+
+### Space-only controls (player clarification)
+
+The blue boulder is atlas `ice_mound` (id 14, game kind `.ice`), not the stump or ramp. Space starts a trick directly: neutral = backflip, left/right = directional 360. Both ramp and boulder paths share the same selection and landing rewards. The host snapshots held steering at the Space key edge, including touch. A ramp still launches at its lip without Space; grounded boulder impact is a wipeout. There are now 18 deterministic scenarios, including all three Space combinations on each obstacle. Native and WASM regressions assert selection, survival, score, mirrored spin sequence and actual sprite ID 14 rendering. Browser tests dispatch keyboard events through the live game's input handlers, verify the captured direction and wait for actual WASM landing rewards. The original selection rules for longer combinations are still unknown; explicit replay inputs remain test-only. Neutral Space also selects a flip on clear snow in this reconstruction.

@@ -112,12 +112,47 @@ try {
   assert.ok(await evaluate('JSON.parse(document.querySelector("#metrics").textContent).measured.camera.replayBoardRangePixels>80'));
   await evaluate('document.querySelector("#reset-tuning").click()');
   assert.equal(await evaluate('JSON.parse(document.querySelector("#metrics").textContent).measured.camera.withinProvisionalTolerance'),true);
+  // Instrument only the test page, preserving the real WASM implementation.
+  // Verify actual keyboard events reach the engine with the Space-edge
+  // direction snapshot, even when the arrow is released before a frame.
+  await cdp("Page.addScriptToEvaluateOnNewDocument",{source:`
+    const instantiate=WebAssembly.instantiate.bind(WebAssembly);
+    WebAssembly.instantiate=async (...args)=>{
+      const result=await instantiate(...args);
+      const game=result.instance?.exports;
+      if(!game?.validation_setup)return result;
+      window.__bonusGame=game;window.__bonusJumpEdges=[];
+      return {...result,instance:{exports:{...game,update(dt,bits){
+        if(bits&8)window.__bonusJumpEdges.push(bits);
+        game.update(dt,bits);
+      }}}};
+    };
+  `});
   await cdp("Page.navigate",{url:url+"/"});
   await until('document.querySelector("#status")?.textContent==="Sprites loaded" && document.querySelector("#tuning-fields")?.children.length===10');
   await evaluate('document.querySelector("#play-game").click()');
-  await sleep(150);
+  await until('Boolean(window.__bonusGame)');
+  for(const [setup,arrow,points,direction] of [[2,null,1500,0],[2,"ArrowLeft",1000,1],[2,"ArrowRight",1000,2],[3,"ArrowRight",1000,2]]) {
+    await evaluate(`(()=>{
+      window.__bonusGame.validation_setup(${setup});
+      window.__bonusJumpEdges.length=0;
+      const key=(type,code)=>window.dispatchEvent(new KeyboardEvent(type,{code,bubbles:true,cancelable:true}));
+      const arrow=${JSON.stringify(arrow)};
+      if(arrow)key("keydown",arrow);
+      key("keydown","Space");key("keyup","Space");
+      if(arrow)key("keyup",arrow);
+      return true;
+    })()`);
+    await until('window.__bonusJumpEdges.length===1');
+    const edge=await evaluate('window.__bonusJumpEdges[0]');
+    assert.equal(edge&4096,4096);
+    assert.equal((edge>>10)&3,direction);
+    assert.equal(edge& (32|64|128|256|512),0);
+    await until(`window.__bonusGame.validation_read(10)===${points}`);
+    assert.equal(await evaluate('window.__bonusGame.is_finished()'),0);
+  }
   assert.deepEqual(errors,[]);
-  console.log("Browser validation passed: real Canvas, scenario switching, frame step, scrub and game startup");
+  console.log("Browser validation passed: real Canvas, scenario switching, frame step, scrub, and live Space-only keyboard tricks");
 } finally {
   ws?.close();browser?.kill();server.kill();
   if(browser&&browser.exitCode===null)await Promise.race([new Promise(r=>browser.once("exit",r)),sleep(2000)]);
