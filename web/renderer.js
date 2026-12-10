@@ -1,9 +1,13 @@
 // Canvas drawing primitives shared by the live game and comparison replay.
-export function createRenderer(canvas, getBest = () => 0) {
+export function createRenderer(canvas, getBest = () => 0, captureRider = false) {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas 2D unavailable");
   ctx.imageSmoothingEnabled = false;
   let image = null, frames = [];
+  const layer = captureRider ? document.createElement('canvas') : null;
+  if(layer){layer.width=800;layer.height=600;}
+  const layerCtx=layer?.getContext('2d',{willReadFrequently:true});
+  if(layerCtx)layerCtx.imageSmoothingEnabled=false;
 const color = rgb => "#" + (rgb >>> 0).toString(16).padStart(6, "0");
 
 function rect(x, y, w, h, rgb) {
@@ -22,6 +26,7 @@ function triangle(ax, ay, bx, by, cx, cy, rgb) {
 let worldBank = 0;
 function world_begin(bank, pivotX, pivotY) {
   worldBank = bank;
+  if(layerCtx){layerCtx.setTransform(1,0,0,1,0,0);layerCtx.clearRect(0,0,800,600);}
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, 58, 800, 500);
@@ -81,6 +86,13 @@ function rider_sprite(id, x, y, w, h, lean) {
   // Keep the rider upright in screen space while its anchor follows terrain.
   ctx.rotate(lean - worldBank);
   sprite(id, 0, 0, w, h);
+  if(layerCtx && image && frames[id] && h>0){
+    const e=frames[id], f=e.frame, dw=w>0?w:h*f.w/f.h;
+    layerCtx.save();layerCtx.beginPath();layerCtx.rect(0,58,800,500);layerCtx.clip();
+    layerCtx.setTransform(ctx.getTransform());
+    layerCtx.drawImage(image,f.x,f.y,f.w,f.h,-dw*e.anchor.x,-h*e.anchor.y,dw,h);
+    layerCtx.restore();
+  }
   ctx.restore();
 }
 
@@ -120,7 +132,26 @@ function hud(score, level, target, crashed, paused, banner) {
 
 
   return {
-    ctx, env: { rect, world_begin, world_end, path_begin, path_point, path_fill, sprite, hud, trick_text, rider_sprite },
+    ctx,
+    riderColorBox() {
+      if(!layerCtx)return null;
+      // Match the original frame measurement's color definition. Isolate
+      // rider pixels so ramp borders and HUD text cannot pollute the bounds.
+      const {data}=layerCtx.getImageData(0,275,800,283);
+      let x0=800,y0=600,x1=-1,y1=-1,count=0;
+      for(let i=0;i<data.length;i+=4){
+        if(data[i+3]<128)continue;
+        const r=data[i],g=data[i+1],b=data[i+2],max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min;
+        if(max<=45||d*255<=210*max)continue;
+        let hue=max===r?60*(g-b)/d:max===g?120+60*(b-r)/d:240+60*(r-g)/d;
+        if(hue<0)hue+=360;
+        if(!(hue<20||hue>340||(hue>220&&hue<280)))continue;
+        const p=i/4,x=p%800,y=275+Math.floor(p/800);
+        x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);count++;
+      }
+      return count>=25?[x0,y0,x1-x0+1,y1-y0+1]:null;
+    },
+    env: { rect, world_begin, world_end, path_begin, path_point, path_fill, sprite, hud, trick_text, rider_sprite },
     useAtlas(atlas, png) { frames = Object.values(atlas.frames).sort((a,b) => a.id - b.id); image = png; }
   };
 }

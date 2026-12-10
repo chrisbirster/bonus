@@ -1,11 +1,12 @@
 import {createRenderer,loadImage} from "./renderer.js";
 import {createReplay,summarize,HZ,phases} from "./replay.js";
 import {compareReference} from "./measurements.js";
+import {controls,snapshot} from "./tuning.js";
 const $=id=>document.getElementById(id);
 async function start() {
   const fixture=await (await fetch("./reference-gameplay.json")).json();
   const evidence=await (await fetch("./reference-measurements.json")).json();
-  const renderer=createRenderer($("current"));
+  const renderer=createRenderer($("current"),()=>0,true);
   const atlas=await (await fetch("./assets/atlas.json")).json();
   renderer.useAtlas(atlas,await loadImage("./assets/"+atlas.meta.image,atlas.meta.size));
   const game=(await WebAssembly.instantiate(await (await fetch("./game.wasm")).arrayBuffer(),{env:renderer.env})).instance.exports;
@@ -25,7 +26,14 @@ async function start() {
       }
     }
   }
-  let scenario, playing=false, last=null, fractional=0, url=null, report;
+  let scenario, playing=false, last=null, fractional=0, url=null, report, tuning={};
+  const tuneFields=controls.filter(c=>[3,5,6,8,9].includes(c.id));
+  game.init();const defaults=snapshot(game);
+  for(const c of tuneFields){
+    const label=document.createElement("label"),input=document.createElement("input");
+    label.textContent=c.label+" ";input.type="number";input.min=c.min;input.max=c.max;input.step=c.step;input.value=defaults[c.key];input.id="lab-"+c.key;
+    label.append(input);$("lab-tuning").append(label);
+  }
   function offset(){return Math.max(0,Number($("offset").value)||0);}
   function syncVideo(force=false) {
     if(!video.src||video.readyState<1)return;
@@ -37,14 +45,14 @@ async function start() {
     $("timeline").value=String(s.tick);
     $("time").textContent=s.seconds.toFixed(3)+" s · simulation tick "+s.tick+" / "+$("timeline").max+" · original "+(offset()+s.seconds).toFixed(3)+" s";
     $("telemetry").textContent=JSON.stringify({...s,phase:phases[s.phase],bankDegrees:Number((s.bank*180/Math.PI).toFixed(2))},null,2);
-    if($("guides").checked){const ctx=renderer.ctx;ctx.save();ctx.strokeStyle="#ffba00";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(s.boardX-12,s.boardY);ctx.lineTo(s.boardX+12,s.boardY);ctx.moveTo(s.boardX,s.boardY-12);ctx.lineTo(s.boardX,s.boardY+12);ctx.stroke();ctx.restore();}
+    if($("guides").checked){const ctx=renderer.ctx;ctx.save();ctx.strokeStyle="#ffba00";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(s.screenBoardX-12,s.screenBoardY);ctx.lineTo(s.screenBoardX+12,s.screenBoardY);ctx.moveTo(s.screenBoardX,s.screenBoardY-12);ctx.lineTo(s.screenBoardX,s.screenBoardY+12);ctx.stroke();const box=renderer.riderColorBox();if(box)ctx.strokeRect(...box);ctx.restore();}
     syncVideo(force);
   }
   function stop(){playing=false;last=null;fractional=0;video.pause();$("play").textContent="Play";}
   function select() {
     stop();scenario=fixture.scenarios.find(s=>s.id===$("scenario").value);
     $("offset").value=scenario.reference?.start??0;
-    replay.reset(scenario);
+    replay.reset(scenario,tuning);
     $("timeline").max=Math.round(scenario.seconds*HZ);
     replay.seek(Number($("timeline").max));
     const samples=replay.samples, metrics=summarize(samples), reference=scenario.reference;
@@ -55,9 +63,20 @@ async function start() {
     if(reference?.score!=null)comparison.firstTrickPointsMatch=metrics.trickPoints===reference.score;
     const measured=compareReference(scenario,samples,metrics,evidence.samples[scenario.id],evidence.tolerances);
     if(measured)$("offset").value=measured.alignedStart.toFixed(4);
-    report={schemaVersion:2,scenario:scenario.id,reference,metrics,comparison,measured,samples};
+    // Compare actual projected rider color boxes at the recorded sample
+    // times. This uses the shared Canvas renderer, not a duplicate model.
+    if(measured){
+      for(const row of measured.frames){
+        if(row.tick===null)continue;
+        replay.seek(row.tick);row.replayColorBox=renderer.riderColorBox();
+        if(row.replayColorBox)row.sizeDelta=[row.replayColorBox[2]-row.referenceColorBox[2],row.replayColorBox[3]-row.referenceColorBox[3]];
+      }
+      const deltas=measured.frames.filter(row=>row.sizeDelta);
+      measured.meanAbsoluteSizeDelta=deltas.length?[0,1].map(i=>deltas.reduce((sum,row)=>sum+Math.abs(row.sizeDelta[i]),0)/deltas.length):null;
+    }
+    report={schemaVersion:3,scenario:scenario.id,reference,metrics,comparison,measured,samples,tuning:replay.tuning};
     $("metrics").textContent=JSON.stringify({metrics,comparison,measured:measured?{...measured,frames:undefined}:null},null,2);
-    $("measurements").textContent=measured?measured.frames.map(f=>f.at.toFixed(3)+"s | original red/blue bounds "+f.referenceColorBox.join(", ")+" | replay board "+(f.boardY===null?"outside replay":f.boardX.toFixed(1)+", "+f.boardY.toFixed(1))+" | pose "+(f.pose??"—")).join("\n"):"No measured reference for this scenario.";
+    $("measurements").textContent=measured?measured.frames.map(f=>f.at.toFixed(3)+"s | original red/blue bounds "+f.referenceColorBox.join(", ")+" | replay board "+(f.boardY===null?"outside replay":f.boardX.toFixed(1)+", "+f.boardY.toFixed(1))+" | replay color box "+(f.replayColorBox?.join(", ")??"—")+" | size delta "+(f.sizeDelta?.join(", ")??"—")+" | pose "+(f.pose??"—")).join("\n"):"No measured reference for this scenario.";
     $("landmarks").replaceChildren();
     if(!reference) $("landmarks").textContent="No measured reference yet. Adjust start time manually.";
     else for(const landmark of reference.landmarks){
@@ -66,10 +85,12 @@ async function start() {
       button.addEventListener("click",()=>{stop();show(Math.round((landmark.at-offset())*HZ),true);});
       const p=document.createElement("p");p.append(button);$("landmarks").append(p);
     }
-    show(0,true);$("status").textContent="Ready — isolated replay, default tuning";
+    show(0,true);$("status").textContent="Ready — isolated replay"+(Object.keys(tuning).length?", custom tuning":", default tuning");
   }
   for(const s of fixture.scenarios){const o=document.createElement("option");o.value=s.id;o.textContent=s.label;$("scenario").append(o);}
   $("scenario").value="rock-spin";$("scenario").addEventListener("change",select);
+  $("apply-tuning").addEventListener("click",()=>{tuning=Object.fromEntries(tuneFields.map(c=>[c.key,Number($("lab-"+c.key).value)]));select();});
+  $("reset-tuning").addEventListener("click",()=>{tuning={};for(const c of tuneFields)$("lab-"+c.key).value=defaults[c.key];select();});
   $("reference").addEventListener("change",()=>{
     const file=$("reference").files?.[0];if(!file)return;
     stop();if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(file);video.src=url;

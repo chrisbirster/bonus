@@ -38,6 +38,8 @@ pub fn read(state: *const game.Game, id: u32) f32 {
             };
             break :blk w * p.pixels_per_unit;
         },
+        16 => floor.x + (board.x - floor.x) * @cos(state.bank) - (board.y - floor.y) * @sin(state.bank),
+        17 => floor.y + (board.x - floor.x) * @sin(state.bank) + (board.y - floor.y) * @cos(state.bank),
         else => 0,
     };
 }

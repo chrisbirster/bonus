@@ -1,7 +1,7 @@
 import {spawn,execFileSync} from "node:child_process";
 import {mkdtemp,rm,mkdir,writeFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
-import {join} from "node:path";
+import {join,resolve} from "node:path";
 import assert from "node:assert/strict";
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const chrome=process.env.CHROME_BIN||["google-chrome","chromium","chromium-browser"].find(name=>{try{execFileSync(name,["--version"],{stdio:"ignore"});return true}catch{return false}});
@@ -47,6 +47,29 @@ try {
   await until('document.documentElement.dataset.validationReady==="true"');
   assert.equal(await evaluate('document.querySelector("#scenario").options.length'),13);
   assert.equal(await evaluate('JSON.parse(document.querySelector("#metrics").textContent).metrics.trickPoints'),1000);
+  assert.ok(await evaluate('JSON.parse(document.querySelector("#metrics").textContent).measured.meanAbsoluteSizeDelta.every(Number.isFinite)'));
+  // Use a local real recording when supplied, without committing/uploading it.
+  // Otherwise a synthetic two-second browser-generated video tests the file
+  // input and video-to-canvas path (not fidelity to original gameplay).
+  if(process.env.BONUS_REFERENCE_VIDEO){
+    const doc=await cdp("DOM.getDocument");
+    const node=await cdp("DOM.querySelector",{nodeId:doc.root.nodeId,selector:"#reference"});
+    await cdp("DOM.setFileInputFiles",{nodeId:node.nodeId,files:[resolve(process.env.BONUS_REFERENCE_VIDEO)]});
+    await until('document.querySelector("#original").readyState>=2');
+  }else{
+    await evaluate(`(async()=>{
+      const c=document.createElement("canvas");c.width=320;c.height=240;
+      const ctx=c.getContext("2d"),stream=c.captureStream(15),rec=new MediaRecorder(stream),chunks=[];
+      const done=new Promise(r=>{rec.ondataavailable=e=>chunks.push(e.data);rec.onstop=r;});
+      rec.start();const timer=setInterval(()=>{ctx.fillStyle="#83bdcd";ctx.fillRect(0,0,320,240);ctx.fillStyle="#f23";ctx.fillRect(80,80,100,100);},60);
+      await new Promise(r=>setTimeout(r,900));clearInterval(timer);rec.stop();await done;stream.getTracks().forEach(t=>t.stop());
+      const dt=new DataTransfer();dt.items.add(new File(chunks,"synthetic-ui-test.webm",{type:rec.mimeType}));
+      const input=document.querySelector("#reference");input.files=dt.files;document.querySelector("#offset").value=0;document.querySelector("#crop").checked=false;
+      input.dispatchEvent(new Event("change"));return true;
+    })()`);
+    await until('document.querySelector("#original").readyState>=2');
+  }
+  await evaluate('document.querySelector("#guides").checked=true;document.querySelector("#guides").dispatchEvent(new Event("change"))');
   await evaluate('document.querySelector("#forward").click()');
   assert.equal(await evaluate('JSON.parse(document.querySelector("#telemetry").textContent).tick'),2);
   await evaluate('document.querySelector("#scenario").value="combo";document.querySelector("#scenario").dispatchEvent(new Event("change"))');
@@ -59,6 +82,12 @@ try {
   await mkdir(out,{recursive:true});
   const image=await cdp("Page.captureScreenshot",{format:"png"});
   await writeFile(join(out,"validation-combo.png"),Buffer.from(image.data,"base64"));
+  await evaluate('document.querySelector("#scenario").value="forest-carve";document.querySelector("#scenario").dispatchEvent(new Event("change"))');
+  assert.equal(await evaluate('JSON.parse(document.querySelector("#metrics").textContent).measured.camera.withinProvisionalTolerance'),true);
+  await evaluate('document.querySelector("#lab-camera_follow").value=.42;document.querySelector("#apply-tuning").click()');
+  assert.ok(await evaluate('JSON.parse(document.querySelector("#metrics").textContent).measured.camera.replayBoardRangePixels>80'));
+  await evaluate('document.querySelector("#reset-tuning").click()');
+  assert.equal(await evaluate('JSON.parse(document.querySelector("#metrics").textContent).measured.camera.withinProvisionalTolerance'),true);
   await cdp("Page.navigate",{url:url+"/"});
   await until('document.querySelector("#status")?.textContent==="Sprites loaded" && document.querySelector("#tuning-fields")?.children.length===10');
   await evaluate('document.querySelector("#play-game").click()');

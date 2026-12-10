@@ -678,7 +678,7 @@ test "reference camera tracking holds screen position without narrowing the slop
     for (&g.objects) |*o| o.x = 5;
     var lo: f32 = 400;
     var hi: f32 = 400;
-    for (0..240) |i| {
+    for (0..360) |i| {
         g.update(1.0 / 120.0, if (i < 120) right else left);
         const cam: camera.Camera = .{ .x = g.camera_x };
         const board = cam.project(.{ .x = g.x, .y = 0, .z = 0 }).?;
