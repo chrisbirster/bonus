@@ -10,7 +10,7 @@ pub const Config = struct {
     vertical_fov_degrees: f32 = 69,
     pitch_degrees: f32 = 5,
     center_x: f32 = 400,
-    center_y: f32 = 335,
+    center_y: f32 = 360,
     viewport_height: f32 = 600,
     lateral_units: f32 = 2.3,
     near: f32 = 0.20,
@@ -20,6 +20,12 @@ pub const defaults: Config = .{};
 pub const Camera = struct {
     config: Config = defaults,
     x: f32 = 0,
+
+    // The original rider is slightly right of the vanishing point.
+    // Shift the camera, not just the sprite, so obstacles stay aligned.
+    pub fn following(track_x: f32) Camera {
+        return .{ .x = track_x - 0.218 };
+    }
 
     fn pitch(self: Camera) f32 {
         return self.config.pitch_degrees * std.math.pi / 180;
@@ -86,8 +92,8 @@ test "default chase camera anchors board low and sees horizon" {
     const cam: Camera = .{};
     const board = cam.project(.{ .x = 0, .y = 0, .z = 0 }).?;
     try std.testing.expectApproxEqAbs(@as(f32, 400), board.x, 0.01);
-    try std.testing.expect(board.y > 540 and board.y < 550);
-    try std.testing.expect(cam.horizon() > 295 and cam.horizon() < 325);
+    try std.testing.expect(board.y > 565 and board.y < 574);
+    try std.testing.expect(cam.horizon() > 320 and cam.horizon() < 335);
     const head = cam.project(.{ .x = 0, .y = 1.5, .z = 0 }).?;
     try std.testing.expect(board.y - head.y > 200);
 }

@@ -21,7 +21,7 @@ assert.ok(calls>0);
 assert.deepEqual(hudArgs.slice(0,3),[0,1,30000]);
 assert.equal(pivot.length,3);
 assert.ok(Math.abs(pivot[1]-rider[1])<.001);
-assert.ok(pivot[2]>540 && pivot[2]<558);
+assert.ok(pivot[2]>565 && pivot[2]<574);
 assert.equal(game.get_tuning(7),16);
 assert.equal(game.set_tuning(7,40),40);
 assert.equal(game.set_tuning(4,100),12);

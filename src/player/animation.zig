@@ -5,10 +5,21 @@ pub const Phase = enum { riding, takeoff, trick, airborne, landing, celebration,
 pub const Pose = struct {
     id: u32,
     scale: f32 = 1,
+    width_factor: f32 = 1,
     // Rotate/flip around the body, not the bottom of an inverted frame.
     center_pivot: bool = false,
     lean: f32 = 0,
 };
+pub const source_widths = [_]f32{ 184, 183, 145, 149, 211, 201, 123, 128, 249, 281, 171, 225 };
+pub const source_heights = [_]f32{ 227, 262, 214, 219, 139, 136, 136, 139, 171, 232, 267, 177 };
+
+// Calibrated from visible red/blue raster bounds, not from invented skeletons.
+fn groundPose(id: u32, lean: f32) Pose {
+    const heights = [_]f32{ 0.78, 0.91, 0.75, 0.84 };
+    const widths = [_]f32{ 1.40, 1.41, 1.33, 1.26 };
+    return .{ .id = id, .scale = heights[id], .width_factor = widths[id], .lean = lean };
+}
+
 pub const Controller = struct {
     recovery: f32 = 0,
     celebrated: bool = false,
@@ -37,16 +48,15 @@ pub const Controller = struct {
     pub fn pose(self: Controller, air: f32, sequence: tricks.Sequence, steer: f32, crashed: bool, crash_time: f32) Pose {
         const ride: u32 = if (steer < -0.22) 2 else if (steer > 0.92) 3 else if (steer > 0.22) 0 else 1;
         return switch (self.phase(air, sequence, crashed)) {
-            .riding => .{ .id = ride, .lean = steer * 0.06 },
-            .takeoff, .airborne, .landing => .{ .id = 4, .scale = 139.0 / 262.0 },
-            .celebration => .{ .id = 1 },
-            .wipeout => .{ .id = ride, .lean = crash_time * 3.2 },
+            .riding => groundPose(ride, steer * 0.06),
+            .takeoff, .airborne, .landing => .{ .id = 4, .scale = 139.0 / 262.0 * 1.20 },
+            .celebration => groundPose(1, 0),
+            .wipeout => groundPose(ride, crash_time * 3.2),
             .trick => blk: {
                 const id = sequence.pose() orelse 4;
-                // Preserve the atlas's natural silhouette proportions on one
-                // common source-pixel scale, normalized to the center pose (262 px).
-                const source_heights = [_]f32{ 227, 262, 214, 219, 139, 136, 136, 139, 171, 232, 267, 177 };
-                break :blk .{ .id = id, .scale = source_heights[id] / 262, .center_pivot = id >= 8 };
+                // Spin poses preserve their source aspect ratio. Flips use
+                // individual screen-space body pivots in drawRider.
+                break :blk .{ .id = id, .scale = source_heights[id] / 262 * 1.20, .center_pivot = id >= 8 };
             },
         };
     }

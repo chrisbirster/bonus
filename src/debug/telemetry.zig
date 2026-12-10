@@ -3,7 +3,7 @@ const camera = @import("../camera.zig");
 
 // Stable numeric field IDs; read-only metrics for the isolated replay player.
 pub fn read(state: *const game.Game, id: u32) f32 {
-    const cam: camera.Camera = .{ .x = state.camera_x };
+    const cam = camera.Camera.following(state.camera_x);
     const floor = cam.project(.{ .x = state.x, .y = 0, .z = 0 }).?;
     const board = cam.project(.{ .x = state.x, .y = state.riderElevation(), .z = 0 }).?;
     return switch (id) {

@@ -13,7 +13,7 @@ const scoring = @import("scoring.zig");
 pub const width: f32 = 800;
 pub const height: f32 = 600;
 pub const play_top: f32 = 58;
-pub const play_bottom: f32 = 558;
+pub const play_bottom: f32 = 574;
 pub const max_depth: f32 = 128;
 pub const row_count = 8;
 pub const row_spacing: f32 = 14;
@@ -337,7 +337,7 @@ pub const Game = struct {
         // A high follow setting keeps the rider near center without restricting
         // world-space steering. Lower tuning values retain wider screen travel.
         const limit = @min(edge_limit, @max(0.085, (1 - self.settings.camera_follow) * self.settings.field_width / 2));
-        self.camera_x = std.math.clamp(self.camera_x, self.x - limit, self.x + limit);
+        self.camera_x = std.math.clamp(self.camera_x, self.x - @min(limit, if (self.air > 0) @as(f32, 0.50) else 0.56), self.x + limit);
     }
 
     pub fn riderElevation(self: Game) f32 {
@@ -532,13 +532,13 @@ test "wider carving keeps board on screen including airborne edges" {
     try std.testing.expectApproxEqAbs(track_half_width, g.x, 0.001);
     for (0..30) |i| {
         g.update(1.0 / 60.0, if (i == 0) right | jump else right);
-        const cam: camera.Camera = .{ .x = g.camera_x };
+        const cam = camera.Camera.following(g.camera_x);
         const board = cam.project(.{ .x = g.x, .y = g.riderElevation(), .z = 0 }).?;
         try std.testing.expect(board.x > 100 and board.x < width - 100);
     }
     for (0..120) |_| g.update(1.0 / 60.0, left);
     try std.testing.expectApproxEqAbs(-track_half_width, g.x, 0.001);
-    const cam: camera.Camera = .{ .x = g.camera_x };
+    const cam = camera.Camera.following(g.camera_x);
     const board = cam.project(.{ .x = g.x, .y = 0, .z = 0 }).?;
     try std.testing.expect(board.x > 100 and board.x < width - 100);
 }
@@ -676,11 +676,11 @@ test "boulder contact after jump expires is still a wipeout" {
 test "reference camera tracking holds screen position without narrowing the slope" {
     var g: Game = .{};
     for (&g.objects) |*o| o.x = 5;
-    var lo: f32 = 400;
-    var hi: f32 = 400;
+    var lo: f32 = 800;
+    var hi: f32 = 0;
     for (0..360) |i| {
         g.update(1.0 / 120.0, if (i < 120) right else left);
-        const cam: camera.Camera = .{ .x = g.camera_x };
+        const cam = camera.Camera.following(g.camera_x);
         const board = cam.project(.{ .x = g.x, .y = 0, .z = 0 }).?;
         lo = @min(lo, board.x);
         hi = @max(hi, board.x);

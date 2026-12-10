@@ -52,6 +52,19 @@ try {
   async function captureReport(name){
     const report=await evaluate('({summary:JSON.parse(document.querySelector("#metrics").textContent),frames:JSON.parse(document.querySelector("#measurements").dataset.frames)})');
     visualReports[name]=report;
+    // Compare only poses for which the original sample classification is
+    // known. Pose-to-pose comparison avoids pretending inputs are identical.
+    const targets = name==="combo"?{8:[274,199,447],9:[293,268,424],10:[188,285,431],11:[255,202,457]}:name==="rock-spin"?{4:[238,152,402]}:{};
+    for(const [id,target] of Object.entries(targets)){
+      const rows=report.frames.filter(row=>row.pose===Number(id)&&row.replayColorBox);
+      assert.ok(rows.length>0,"missing rendered pose "+id);
+      const candidates=rows.map(row=>{
+        const [,y,w,h]=row.replayColorBox;
+        return {w,h,cy:y+h/2,at:row.at,err:Math.abs(w-target[0])+Math.abs(h-target[1])+Math.abs(y+h/2-target[2])};
+      });
+      const best=candidates.sort((a,b)=>a.err-b.err)[0];
+      assert.ok(Math.abs(best.w-target[0])<=45&&Math.abs(best.h-target[1])<=45&&Math.abs(best.cy-target[2])<=45,"pose bounds diverge "+name+" "+id+" "+JSON.stringify(best));
+    }
     console.log("Rendered reference comparison",name,JSON.stringify(report.frames.map(f=>({at:f.at,ref:f.referenceColorBox,actual:f.replayColorBox??null,pose:f.pose}))));
   }
   await captureReport("rock-spin");

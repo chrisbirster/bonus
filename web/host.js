@@ -13,7 +13,7 @@ const assetInput = document.getElementById("asset");
 let best = 0;
 let screen = "title";
 function drawMenu() {
-  ctx.fillStyle="#102944df"; ctx.fillRect(0,58,800,500);
+  ctx.fillStyle="#102944df"; ctx.fillRect(0,58,800,516);
   ctx.textAlign="center"; ctx.fillStyle="#fff";
   ctx.font="bold 52px Arial"; ctx.fillText("XTREME SNOWBOARDING",400,185,760);
   ctx.font="22px Arial"; ctx.fillText("Best score: "+best.toLocaleString("en-US"),400,236);

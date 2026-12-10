@@ -29,7 +29,7 @@ function world_begin(bank, pivotX, pivotY) {
   if(layerCtx){layerCtx.setTransform(1,0,0,1,0,0);layerCtx.clearRect(0,0,800,600);}
   ctx.save();
   ctx.beginPath();
-  ctx.rect(0, 58, 800, 500);
+  ctx.rect(0, 58, 800, 516);
   ctx.clip();
   ctx.translate(pivotX, pivotY);
   ctx.rotate(bank);
@@ -88,7 +88,7 @@ function rider_sprite(id, x, y, w, h, lean) {
   sprite(id, 0, 0, w, h);
   if(layerCtx && image && frames[id] && h>0){
     const e=frames[id], f=e.frame, dw=w>0?w:h*f.w/f.h;
-    layerCtx.save();layerCtx.beginPath();layerCtx.rect(0,58,800,500);layerCtx.clip();
+    layerCtx.save();layerCtx.beginPath();layerCtx.rect(0,58,800,516);layerCtx.clip();
     layerCtx.setTransform(ctx.getTransform());
     layerCtx.drawImage(image,f.x,f.y,f.w,f.h,-dw*e.anchor.x,-h*e.anchor.y,dw,h);
     layerCtx.restore();
@@ -119,11 +119,11 @@ function hud(score, level, target, crashed, paused, banner) {
   ctx.font = "bold 30px Arial, sans-serif";
   if (banner) ctx.fillText("Level " + level, 400, 245);
   ctx.font = "22px Arial, sans-serif"; ctx.fillStyle = "#fff";
-  ctx.textAlign = "left"; ctx.fillText("Level " + level, 10, 586);
+  ctx.textAlign = "left"; ctx.fillText("Level " + level, 10, 594);
   ctx.textAlign = "center"; ctx.fillStyle = "#7dd8ff";
-  ctx.fillText(target === 0 ? "NO LIMIT" : "Exit at " + target.toLocaleString("en-US"), 400, 586);
+  ctx.fillText(target === 0 ? "NO LIMIT" : "Exit at " + target.toLocaleString("en-US"), 400, 594);
   if (crashed || paused) {
-    ctx.fillStyle = "#20272caa"; ctx.fillRect(0, 58, 800, 500);
+    ctx.fillStyle = "#20272caa"; ctx.fillRect(0, 58, 800, 516);
     ctx.fillStyle = "#fff"; ctx.font = "bold 32px Arial, sans-serif";
     ctx.fillText(crashed ? "Wipeout!" : "Paused", 400, 295);
     ctx.font = "20px Arial, sans-serif"; ctx.fillText(crashed ? "R: restart · Esc: menu" : "P: resume · Esc: menu", 400, 330);
@@ -137,7 +137,7 @@ function hud(score, level, target, crashed, paused, banner) {
       if(!layerCtx)return null;
       // Match the original frame measurement's color definition. Isolate
       // rider pixels so ramp borders and HUD text cannot pollute the bounds.
-      const {data}=layerCtx.getImageData(0,275,800,283);
+      const {data}=layerCtx.getImageData(0,275,800,299);
       let x0=800,y0=600,x1=-1,y1=-1,count=0;
       for(let i=0;i<data.length;i+=4){
         if(data[i+3]<128)continue;

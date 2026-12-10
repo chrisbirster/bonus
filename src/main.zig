@@ -3,6 +3,7 @@ const config = @import("config.zig");
 const camera = @import("camera.zig");
 const ramp = @import("render/ramp.zig");
 const collision = @import("collision.zig");
+const animation = @import("player/animation.zig");
 const telemetry = @import("debug/telemetry.zig");
 
 // The browser provides these primitives. Zig controls all drawing decisions.
@@ -64,9 +65,22 @@ fn drawRider(cam: camera.Camera) void {
     }
     const pose = state.animation_state.pose(state.air, state.sequence, state.steer, state.crashed, state.crash_time);
     const standing_height = board.y - head.y;
-    const pose_height = standing_height * pose.scale;
-    const y = if (pose.center_pivot) board.y - standing_height * 0.42 + pose_height * 0.5 else board.y;
-    rider_sprite(pose.id, board.x, y, 0, pose_height, pose.lean);
+    if (pose.center_pivot) {
+        // The original flip silhouettes turn around a low, nearly stable
+        // screen-space body center. Calibrate each pose against the sampled
+        // recording instead of translating the whole body with jump height.
+        const offsets = [_]f32{ 125, 147, 141, 114 };
+        const pose_height = animation.source_heights[pose.id] * 1.17;
+        const pose_width = animation.source_widths[pose.id] * 1.17;
+        const dy = -offsets[pose.id - 8] + pose_height * 0.5;
+        // Undo world bank on the anchor so the body center is stable.
+        // rider_sprite already counter-rotates the image.
+        rider_sprite(pose.id, floor.x + dy * @sin(state.bank), floor.y + dy * @cos(state.bank), pose_width, pose_height, pose.lean);
+    } else {
+        const pose_height = standing_height * pose.scale;
+        const pose_width = pose_height * animation.source_widths[pose.id] / animation.source_heights[pose.id] * pose.width_factor;
+        rider_sprite(pose.id, board.x, board.y, pose_width, pose_height, pose.lean);
+    }
 }
 
 export fn init() void {
@@ -132,7 +146,7 @@ fn drawDebug(cam: camera.Camera) void {
 }
 
 export fn render() void {
-    const cam: camera.Camera = .{ .x = state.camera_x };
+    const cam = camera.Camera.following(state.camera_x);
     const floor = cam.project(.{ .x = state.x, .y = 0, .z = 0 }) orelse return;
     world_begin(state.bank, floor.x, floor.y);
     rect(-1000, -1000, 2800, 2600, 0xa7e6ed);
