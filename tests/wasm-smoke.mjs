@@ -51,12 +51,12 @@ function replay(key, frames) {
   return samples;
 }
 const spin = replay(32,132);
-for(const [frame,id] of [[15,4],[34,7],[54,5],[74,6]]) assert.equal(spin[frame-1].id,id);
+for(const [frame,id] of [[12,4],[33,7],[49,5],[54,6],[65,4]]) assert.equal(spin[frame-1].id,id);
 assert.deepEqual(trick,[1,0,0,0,1,1000]);
 assert.ok(spin[47].y < pivot[2]-45);
-assert.equal(spin[113].id,1,"scored landing should recover to arms-raised pose");
+assert.equal(spin[96].id,1,"scored landing should recover to arms-raised pose");
 const combo = replay(512,198);
-for(const id of [8,9,11,10,4])assert.ok(combo.some(s=>s.id===id),"missing combination pose "+id);
+for(const id of [8,9,11,10])assert.ok(combo.some(s=>s.id===id),"missing combination pose "+id);
 assert.deepEqual(trick,[0,0,0,1,1,3000]);
 // At full left/right bank the grounded board stays on the camera pivot.
 game.update(0,4);

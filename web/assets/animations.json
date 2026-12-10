@@ -13,10 +13,18 @@
       "grab_back",
       "grab_side_right",
       "grab_front",
-      "grab_side_left"
+      "grab_side_left",
+      "grab_back"
     ],
-    "durationMs": 650,
-    "loop": false
+    "durationMs": 600,
+    "loop": false,
+    "phaseEnds": [
+      0.24,
+      0.6,
+      0.67,
+      0.74,
+      1
+    ]
   },
   "flip": {
     "frames": [
@@ -28,17 +36,25 @@
     "durationMs": 600,
     "loop": false
   },
-  "notes": "Runtime timing in src/tricks.zig; takeoff/landing states in src/player/animation.zig. 360 and double flip timing estimated from December 9 video. Existing generic grab approximates missing tail-grab artwork.",
+  "notes": "Reference pose holds and timing approximate from December 9 recording; diagonal frame approximates tail grab. Runtime truth in Zig.",
   "grab720": {
     "frames": [
       "grab_back",
       "grab_side_right",
       "grab_front",
-      "grab_side_left"
+      "grab_side_left",
+      "grab_back"
     ],
     "durationMs": 1200,
     "repetitions": 2,
-    "loop": false
+    "loop": false,
+    "phaseEnds": [
+      0.24,
+      0.6,
+      0.67,
+      0.74,
+      1
+    ]
   },
   "grab": {
     "frames": [
@@ -55,12 +71,19 @@
       "flip_diagonal",
       "flip_overhead",
       "flip_inverted",
-      "flip_board_base",
-      "flip_diagonal",
-      "grab_back"
+      "flip_board_base"
     ],
-    "durationMs": 1250,
-    "loop": false
+    "durationMs": 1150,
+    "loop": false,
+    "phaseEnds": [
+      0.12,
+      0.29,
+      0.4,
+      0.58,
+      0.69,
+      0.91,
+      1
+    ]
   },
   "landing": {
     "frames": [

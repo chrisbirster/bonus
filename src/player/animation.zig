@@ -29,7 +29,7 @@ pub const Controller = struct {
             return .airborne;
         }
         if (self.recovery > 0) {
-            if (self.celebrated and self.recovery < 0.27) return .celebration;
+            if (self.celebrated and self.recovery < 0.325) return .celebration;
             return .landing;
         }
         return .riding;
@@ -38,7 +38,7 @@ pub const Controller = struct {
         const ride: u32 = if (steer < -0.22) 2 else if (steer > 0.92) 3 else if (steer > 0.22) 0 else 1;
         return switch (self.phase(air, sequence, crashed)) {
             .riding => .{ .id = ride, .lean = steer * 0.06 },
-            .takeoff, .airborne, .landing => .{ .id = 4, .scale = 0.64 },
+            .takeoff, .airborne, .landing => .{ .id = 4, .scale = 139.0 / 262.0 },
             .celebration => .{ .id = 1 },
             .wipeout => .{ .id = ride, .lean = crash_time * 3.2 },
             .trick => blk: {

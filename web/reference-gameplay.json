@@ -73,23 +73,23 @@
             "pose": 4
           },
           {
-            "at": 74.75,
-            "label": "Side",
-            "pose": null
-          },
-          {
-            "at": 74.875,
-            "label": "Front",
-            "pose": 5
+            "at": 74.833,
+            "label": "Long side-facing hold",
+            "pose": 7
           },
           {
             "at": 75,
-            "label": "Opposite side",
-            "pose": null
+            "label": "Brief front-facing pose",
+            "pose": 5
+          },
+          {
+            "at": 75.042,
+            "label": "Brief opposite side",
+            "pose": 6
           },
           {
             "at": 75.125,
-            "label": "Rear crouch",
+            "label": "Rear crouch returns",
             "pose": 4
           },
           {
@@ -173,19 +173,49 @@
     {
       "id": "combo",
       "label": "Double backflip + grab",
-      "setup": 1,
-      "seconds": 1.8,
+      "setup": 3,
+      "seconds": 2.1,
       "reference": {
-        "start": 97.375,
+        "start": 97.0625,
         "landmarks": [
           {
-            "at": 97.5,
-            "label": "Visible inversion sequence begins",
-            "pose": null
+            "at": 97.625,
+            "label": "Overhead",
+            "pose": 8
+          },
+          {
+            "at": 97.75,
+            "label": "Inverted",
+            "pose": 9
+          },
+          {
+            "at": 97.875,
+            "label": "Board base",
+            "pose": 11
+          },
+          {
+            "at": 98,
+            "label": "Diagonal board",
+            "pose": 10
+          },
+          {
+            "at": 98.25,
+            "label": "Second overhead",
+            "pose": 8
+          },
+          {
+            "at": 98.375,
+            "label": "Second inversion",
+            "pose": 9
+          },
+          {
+            "at": 98.625,
+            "label": "Second board base",
+            "pose": 11
           },
           {
             "at": 98.75,
-            "label": "Arms raised",
+            "label": "Arms raised / score",
             "pose": 1
           }
         ],
@@ -197,9 +227,9 @@
       },
       "inputs": [
         {
-          "from": 1,
-          "to": 1,
-          "bits": 520
+          "from": 60,
+          "to": 61,
+          "bits": 512
         }
       ]
     },

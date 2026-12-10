@@ -115,6 +115,7 @@ pub const Game = struct {
     air: f32 = 0,
     airtime: f32 = jump_air,
     ramp_trick: bool = false,
+    spin_flight: bool = false,
     sequence: tricks.Sequence = .{},
     animation_state: animation.Controller = .{},
     last_result: tricks.Result = .{},
@@ -156,6 +157,7 @@ pub const Game = struct {
             self.air = self.settings.jump_duration;
             self.airtime = self.settings.jump_duration;
             self.ramp_trick = false;
+            self.spin_flight = false;
             self.sequence = tricks.Sequence.begin(false);
             self.animation_state.begin();
             self.pending_low_hit = 0;
@@ -216,6 +218,7 @@ pub const Game = struct {
                     self.air = ramp_air;
                     self.airtime = ramp_air;
                     self.ramp_trick = true;
+                    self.spin_flight = true;
                     self.sequence = tricks.Sequence.begin(true);
                     self.animation_state.begin();
                     // A trick pressed on the takeoff frame also counts.
@@ -297,7 +300,9 @@ pub const Game = struct {
         const flight = physics.selectMove(.{ .remaining = self.air, .duration = self.airtime }, self.sequence, kind);
         self.air = flight.remaining;
         self.airtime = flight.duration;
+        const early = self.airtime - self.air <= physics.early_selection;
         self.sequence.request(kind, self.air);
+        if (early and self.sequence.active == kind) self.spin_flight = kind == .spin or kind == .double_spin;
     }
 
     pub fn activeObjects(self: *const Game) []const Object {
@@ -333,6 +338,7 @@ pub const Game = struct {
 
     pub fn riderElevation(self: Game) f32 {
         if (self.air > 0) {
+            if (self.spin_flight) return physics.spinDisplayElevation(self.air, self.airtime, self.ramp_trick, ramp.height);
             return collision.elevation(self.air, self.airtime, self.ramp_trick, ramp.height);
         }
         var lift: f32 = 0;

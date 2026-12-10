@@ -31,8 +31,8 @@ assert.equal(reports.spin.trickPoints,1000);
 assert.equal(reports["720"].trickPoints,2000);
 assert.equal(reports.flip.trickPoints,1500);
 assert.equal(reports.combo.trickPoints,3000);
-assert.deepEqual(reports.spin.poseOrder,[4,7,5,6]);
-assert.deepEqual(reports["720"].poseOrder,[4,7,5,6,4,7,5,6]);
+assert.deepEqual(reports.spin.poseOrder,[4,7,5,6,4]);
+assert.deepEqual(reports["720"].poseOrder,[4,7,5,6,4,7,5,6,4]);
 assert.ok(reports.spin.celebration>reports.spin.landing);
 assert.ok(reports.combo.celebration>reports.combo.landing);
 for(const s of fixture.scenarios.filter(s=>s.reference)){

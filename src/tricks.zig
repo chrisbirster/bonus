@@ -5,8 +5,8 @@ pub const flip_key: u32 = 64;
 pub const grab_key: u32 = 128;
 pub const double_spin_key: u32 = 256;
 pub const combo_key: u32 = 512;
-pub const takeoff_time: f32 = 0.08;
-pub const settle_time: f32 = 0.08;
+pub const takeoff_time: f32 = 0.025;
+pub const settle_time: f32 = 0.025;
 pub const Trick = enum { spin, flip, grab, double_spin, double_flip_grab };
 
 pub fn requested(keys: u32) ?Trick {
@@ -20,11 +20,11 @@ pub fn requested(keys: u32) ?Trick {
 
 pub fn duration(kind: Trick) f32 {
     return switch (kind) {
-        .spin => 0.65,
+        .spin => 0.60,
         .flip => 0.60,
         .grab => 0.32,
         .double_spin => 1.20,
-        .double_flip_grab => 1.25,
+        .double_flip_grab => 1.15,
     };
 }
 
@@ -112,9 +112,10 @@ pub const Sequence = struct {
             .spin, .double_spin => blk: {
                 const cycles: f32 = if (kind == .double_spin) 2 else 1;
                 const phase = progress * cycles;
-                const index: usize = @intFromFloat((phase - @floor(phase)) * 4);
-                const frames = [_]u32{ 4, 7, 5, 6 };
-                break :blk frames[index];
+                const p = phase - @floor(phase);
+                // 24 fps reference samples: longer rear and side holds,
+                // brief front and opposite side, then rear-facing recovery.
+                break :blk if (p < 0.24) @as(u32, 4) else if (p < 0.60) 7 else if (p < 0.67) 5 else if (p < 0.74) 6 else 4;
             },
             .flip => blk: {
                 const frames = [_]u32{ 8, 9, 11, 10 };
@@ -122,13 +123,9 @@ pub const Sequence = struct {
                 break :blk frames[index];
             },
             .double_flip_grab => blk: {
-                // The recording shows two inversion cycles before landing.
-                // The atlas lacks a dedicated tail-grab; use the existing crouched grab.
-                if (progress >= 0.88) break :blk 4;
-                const phase = progress / 0.88 * 2;
-                const index: usize = @intFromFloat((phase - @floor(phase)) * 4);
-                const frames = [_]u32{ 8, 9, 11, 10 };
-                break :blk frames[@min(index, 3)];
+                // The recording shows a diagonal board between the two
+                // inversion cycles, not a generic crouch at the end.
+                break :blk if (progress < 0.12) @as(u32, 8) else if (progress < 0.29) 9 else if (progress < 0.40) 11 else if (progress < 0.58) 10 else if (progress < 0.69) 8 else if (progress < 0.91) 9 else 11;
             },
         };
     }
@@ -136,7 +133,7 @@ pub const Sequence = struct {
 
 test "automatic ramp spin waits through takeoff and completes at calibrated time" {
     var sequence = Sequence.begin(true);
-    sequence.advance(0.04);
+    sequence.advance(0.01);
     try std.testing.expect(sequence.pose() == null);
     sequence.advance(0.50);
     try std.testing.expectEqual(@as(u32, 0), sequence.result.spins);
@@ -150,8 +147,8 @@ test "720 and double flip grab use shared sequences" {
     try std.testing.expectEqual(@as(u32, 2), sequence.result.spins);
     sequence = Sequence.begin(true);
     sequence.request(.double_flip_grab, 1.5);
-    sequence.advance(1.20);
-    try std.testing.expectEqual(@as(?u32, 4), sequence.pose());
+    sequence.advance(1.10);
+    try std.testing.expectEqual(@as(?u32, 11), sequence.pose());
     try std.testing.expectEqual(@as(u32, 0), sequence.result.jumps);
     sequence.advance(0.14);
     try std.testing.expectEqual(@as(u32, 1), sequence.result.jumps);
@@ -176,15 +173,17 @@ test "late requests cannot score unfinished moves" {
     try std.testing.expect(sequence.queued == null);
     try std.testing.expectEqual(@as(u32, 0), sequence.result.points());
 }
-test "spin holds distinct poses in order" {
+test "spin holds measured asymmetric poses and returns rear-facing" {
     var sequence = Sequence.begin(false);
     sequence.request(.spin, 0.9);
     sequence.advance(0.10);
     try std.testing.expectEqual(@as(?u32, 4), sequence.pose());
     sequence.advance(0.17);
     try std.testing.expectEqual(@as(?u32, 7), sequence.pose());
-    sequence.advance(0.17);
+    sequence.advance(0.13);
     try std.testing.expectEqual(@as(?u32, 5), sequence.pose());
-    sequence.advance(0.17);
+    sequence.advance(0.04);
     try std.testing.expectEqual(@as(?u32, 6), sequence.pose());
+    sequence.advance(0.12);
+    try std.testing.expectEqual(@as(?u32, 4), sequence.pose());
 }
