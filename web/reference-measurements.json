@@ -1,0 +1,291 @@
+{
+  "schemaVersion": 1,
+  "source": "Screen Recording 2026-12-09 at 12.30.46 PM.mov",
+  "cropPixels": [
+    680,
+    0,
+    2862,
+    2088
+  ],
+  "normalizedSize": [
+    800,
+    600
+  ],
+  "method": "FFmpeg samples at 8 and 24 fps, resized to 800x600. Boxes bound high-saturation red/blue rider pixels (HSV saturation >210/255, value >45/255, red/blue hue bands, ROI x240..649/y275..572). Not full silhouettes. Approximate sample timestamps.",
+  "samples": {
+    "rock-spin": {
+      "alignTakeoff": 74.604,
+      "celebration": [
+        75.208,
+        75.292
+      ],
+      "poseWindows": [
+        {
+          "pose": 4,
+          "from": 74.625,
+          "to": 74.75
+        },
+        {
+          "pose": 7,
+          "from": 74.792,
+          "to": 74.958
+        },
+        {
+          "pose": 5,
+          "from": 75,
+          "to": 75
+        },
+        {
+          "pose": 6,
+          "from": 75.042,
+          "to": 75.042
+        },
+        {
+          "pose": 4,
+          "from": 75.083,
+          "to": 75.208
+        }
+      ],
+      "boxes": [
+        [
+          74.125,
+          400,
+          393,
+          201,
+          180
+        ],
+        [
+          74.25,
+          400,
+          396,
+          201,
+          177
+        ],
+        [
+          74.375,
+          399,
+          385,
+          202,
+          188
+        ],
+        [
+          74.5,
+          374,
+          398,
+          162,
+          175
+        ],
+        [
+          74.625,
+          360,
+          326,
+          238,
+          152
+        ],
+        [
+          74.75,
+          409,
+          334,
+          135,
+          154
+        ],
+        [
+          74.875,
+          409,
+          334,
+          135,
+          154
+        ],
+        [
+          75,
+          391,
+          334,
+          133,
+          152
+        ],
+        [
+          75.125,
+          360,
+          326,
+          236,
+          153
+        ],
+        [
+          75.25,
+          387,
+          362,
+          207,
+          211
+        ],
+        [
+          75.375,
+          387,
+          362,
+          207,
+          211
+        ],
+        [
+          75.5,
+          387,
+          369,
+          207,
+          204
+        ],
+        [
+          75.625,
+          378,
+          401,
+          154,
+          172
+        ],
+        [
+          75.75,
+          374,
+          406,
+          161,
+          167
+        ]
+      ],
+      "boardBand": {
+        "from": 74.625,
+        "to": 75.125,
+        "minY": 478,
+        "maxY": 488
+      },
+      "approach": [
+        {
+          "at": 74.375,
+          "kind": "boulder",
+          "approxWidth": 150
+        },
+        {
+          "at": 74.5,
+          "kind": "boulder",
+          "approxWidth": 320
+        }
+      ],
+      "note": "Approximate boulder widths are manual, partly obscured. Side pose direction mapping is approximate."
+    },
+    "combo": {
+      "alignTakeoff": 97.5625,
+      "celebration": [
+        98.708,
+        98.792
+      ],
+      "boxes": [
+        [
+          97.375,
+          399,
+          393,
+          202,
+          180
+        ],
+        [
+          97.5,
+          400,
+          396,
+          201,
+          177
+        ],
+        [
+          97.625,
+          351,
+          348,
+          274,
+          199
+        ],
+        [
+          97.75,
+          349,
+          290,
+          293,
+          268
+        ],
+        [
+          97.875,
+          362,
+          356,
+          254,
+          202
+        ],
+        [
+          98,
+          393,
+          288,
+          187,
+          285
+        ],
+        [
+          98.125,
+          393,
+          296,
+          189,
+          277
+        ],
+        [
+          98.25,
+          351,
+          356,
+          275,
+          199
+        ],
+        [
+          98.375,
+          349,
+          290,
+          294,
+          268
+        ],
+        [
+          98.5,
+          349,
+          290,
+          294,
+          268
+        ],
+        [
+          98.625,
+          362,
+          355,
+          254,
+          203
+        ],
+        [
+          98.75,
+          387,
+          370,
+          207,
+          203
+        ],
+        [
+          98.875,
+          386,
+          370,
+          208,
+          203
+        ],
+        [
+          99,
+          387,
+          370,
+          207,
+          203
+        ]
+      ],
+      "note": "Ramp launch, two inversion cycles, diagonal board between cycles; no recovered keyboard trace."
+    }
+  },
+  "tolerances": {
+    "celebrationSeconds": 0.125,
+    "spinBoardLiftPixels": [
+      60,
+      115
+    ],
+    "spinPlateauVariationPixels": 18
+  },
+  "limitations": [
+    "Unknown original input trace and world coordinates.",
+    "Bank angle and world speed cannot be recovered uniquely from these samples.",
+    "Color boxes are approximate and may clip the rider at the HUD."
+  ]
+}

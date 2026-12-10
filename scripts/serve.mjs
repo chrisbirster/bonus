@@ -11,6 +11,8 @@ const files = new Map([
   ["/validation.js", ["validation.js", "text/javascript; charset=utf-8"]],
   ["/validation.html", ["validation.html", "text/html; charset=utf-8"]],
   ["/reference-gameplay.json", ["reference-gameplay.json", "application/json"]],
+  ["/reference-measurements.json", ["reference-measurements.json", "application/json"]],
+  ["/measurements.js", ["measurements.js", "text/javascript; charset=utf-8"]],
   ["/tuning.js", ["tuning.js", "text/javascript; charset=utf-8"]],
   ["/clock.js", ["clock.js", "text/javascript; charset=utf-8"]],
   ["/audio.js", ["audio.js", "text/javascript; charset=utf-8"]],

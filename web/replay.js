@@ -38,5 +38,7 @@ export function summarize(samples) {
     visibleSequenceSeconds:trick.length? (trick.at(-1).tick-trick[0].tick+1)/HZ:null,
     maxLiftPixels:Math.max(...samples.map(s=>s.liftPixels)),
     maxBankDegrees:Math.max(...samples.map(s=>Math.abs(s.bank)))*180/Math.PI,
+    lateralRangePixels:Math.max(...samples.map(s=>s.boardX))-Math.min(...samples.map(s=>s.boardX)),
+    travelDistance:samples.at(-1).distance,
     trickPoints:Math.max(...samples.map(s=>s.lastPoints)),poseOrder};
 }

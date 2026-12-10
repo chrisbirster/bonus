@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createReplay,summarize,HZ} from "../web/replay.js";
+import {compareReference} from "../web/measurements.js";
+const evidence=JSON.parse(await readFile(new URL("../web/reference-measurements.json",import.meta.url),"utf8"));
 const fixture=JSON.parse(await readFile(new URL("../web/reference-gameplay.json",import.meta.url),"utf8"));
 const module=await WebAssembly.compile(await readFile(new URL("../web/game.wasm",import.meta.url)));
 const env=Object.fromEntries(WebAssembly.Module.imports(module).map(i=>[i.name,(...args)=>assert.ok(args.every(Number.isFinite))]));
@@ -12,7 +14,7 @@ for(const s of fixture.scenarios){
   assert.equal(samples.length,end+1);
   assert.ok(samples.every(v=>Object.values(v).every(x=>typeof x!=="number"||Number.isFinite(x))));
   replay.seek(0);replay.seek(end);assert.deepEqual(replay.samples,samples,"non-deterministic seek "+s.id);
-  reports[s.id]={...summary,final:samples.at(-1)};
+  reports[s.id]={...summary,final:samples.at(-1),measured:compareReference(s,samples,summary,evidence.samples[s.id],evidence.tolerances)};
 }
 for(const id of ["rock-crash","tree-crash"]) {
   assert.ok(reports[id].final.crashed);
@@ -38,5 +40,10 @@ assert.ok(reports.combo.celebration>reports.combo.landing);
 for(const s of fixture.scenarios.filter(s=>s.reference)){
   const actual=reports[s.id],range=s.reference.visibleSequenceSeconds;
   console.log("Reference diagnostic",s.id,{observedSeconds:range,replaySeconds:actual.visibleSequenceSeconds,withinObserved:actual.visibleSequenceSeconds>=range[0]&&actual.visibleSequenceSeconds<=range[1],poseOrder:actual.poseOrder,celebration:actual.celebration});
+}
+assert.equal(reports["rock-spin"].measured.plateau.withinTolerance,true);
+for(const id of ["rock-spin","combo"]) {
+  console.log("Measured alignment",id,{celebration:reports[id].measured.celebration,error:reports[id].measured.celebrationError,withinTolerance:reports[id].measured.celebrationWithinTolerance});
+  assert.equal(reports[id].measured.celebrationWithinTolerance,true,id+" landing timing");
 }
 console.log("Gameplay regression passed:",Object.keys(reports).length,"deterministic scenarios");

@@ -1,8 +1,10 @@
 import {createRenderer,loadImage} from "./renderer.js";
 import {createReplay,summarize,HZ,phases} from "./replay.js";
+import {compareReference} from "./measurements.js";
 const $=id=>document.getElementById(id);
 async function start() {
   const fixture=await (await fetch("./reference-gameplay.json")).json();
+  const evidence=await (await fetch("./reference-measurements.json")).json();
   const renderer=createRenderer($("current"));
   const atlas=await (await fetch("./assets/atlas.json")).json();
   renderer.useAtlas(atlas,await loadImage("./assets/"+atlas.meta.image,atlas.meta.size));
@@ -14,7 +16,14 @@ async function start() {
     const [x,y,w,h]=crop;
     refCtx.fillStyle="#080c10";refCtx.fillRect(0,0,800,600);
     const sw=w*video.videoWidth,sh=h*video.videoHeight,k=Math.min(800/sw,600/sh);
-    refCtx.drawImage(video,x*video.videoWidth,y*video.videoHeight,sw,sh,(800-sw*k)/2,(600-sh*k)/2,sw*k,sh*k);
+    if($("crop").checked)refCtx.drawImage(video,x*video.videoWidth,y*video.videoHeight,sw,sh,0,0,800,600);
+    else refCtx.drawImage(video,x*video.videoWidth,y*video.videoHeight,sw,sh,(800-sw*k)/2,(600-sh*k)/2,sw*k,sh*k);
+    if($("guides").checked && $("crop").checked) {
+      const row=evidence.samples[scenario?.id]?.boxes.reduce((a,b)=>Math.abs(b[0]-video.currentTime)<Math.abs(a[0]-video.currentTime)?b:a);
+      if(row && Math.abs(row[0]-video.currentTime)<=.065) {
+        refCtx.strokeStyle="#ffd000";refCtx.lineWidth=3;refCtx.strokeRect(...row.slice(1));
+      }
+    }
   }
   let scenario, playing=false, last=null, fractional=0, url=null, report;
   function offset(){return Math.max(0,Number($("offset").value)||0);}
@@ -28,6 +37,7 @@ async function start() {
     $("timeline").value=String(s.tick);
     $("time").textContent=s.seconds.toFixed(3)+" s · simulation tick "+s.tick+" / "+$("timeline").max+" · original "+(offset()+s.seconds).toFixed(3)+" s";
     $("telemetry").textContent=JSON.stringify({...s,phase:phases[s.phase],bankDegrees:Number((s.bank*180/Math.PI).toFixed(2))},null,2);
+    if($("guides").checked){const ctx=renderer.ctx;ctx.save();ctx.strokeStyle="#ffba00";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(s.boardX-12,s.boardY);ctx.lineTo(s.boardX+12,s.boardY);ctx.moveTo(s.boardX,s.boardY-12);ctx.lineTo(s.boardX,s.boardY+12);ctx.stroke();ctx.restore();}
     syncVideo(force);
   }
   function stop(){playing=false;last=null;fractional=0;video.pause();$("play").textContent="Play";}
@@ -43,8 +53,11 @@ async function start() {
       comparison.visiblePoseDurationWithinObservedRange=metrics.visibleSequenceSeconds>=reference.visibleSequenceSeconds[0]&&metrics.visibleSequenceSeconds<=reference.visibleSequenceSeconds[1];
     }
     if(reference?.score!=null)comparison.firstTrickPointsMatch=metrics.trickPoints===reference.score;
-    report={schemaVersion:1,scenario:scenario.id,reference,metrics,comparison,samples};
-    $("metrics").textContent=JSON.stringify({metrics,comparison},null,2);
+    const measured=compareReference(scenario,samples,metrics,evidence.samples[scenario.id],evidence.tolerances);
+    if(measured)$("offset").value=measured.alignedStart.toFixed(4);
+    report={schemaVersion:2,scenario:scenario.id,reference,metrics,comparison,measured,samples};
+    $("metrics").textContent=JSON.stringify({metrics,comparison,measured:measured?{...measured,frames:undefined}:null},null,2);
+    $("measurements").textContent=measured?measured.frames.map(f=>f.at.toFixed(3)+"s | original red/blue bounds "+f.referenceColorBox.join(", ")+" | replay board "+(f.boardY===null?"outside replay":f.boardX.toFixed(1)+", "+f.boardY.toFixed(1))+" | pose "+(f.pose??"—")).join("\n"):"No measured reference for this scenario.";
     $("landmarks").replaceChildren();
     if(!reference) $("landmarks").textContent="No measured reference yet. Adjust start time manually.";
     else for(const landmark of reference.landmarks){
@@ -66,6 +79,7 @@ async function start() {
   video.addEventListener("loadeddata",drawReference);
   video.addEventListener("seeked",drawReference);
   $("crop").addEventListener("change",drawReference);
+  $("guides").addEventListener("change",()=>{show(replay.tick,true);drawReference();});
   video.addEventListener("error",()=>{$("reference-status").textContent="Video could not be decoded. Try a local H.264 MP4 conversion.";});
   $("offset").addEventListener("change",()=>{stop();syncVideo(true);});
   $("timeline").addEventListener("input",()=>{stop();show(Number($("timeline").value),true);});
