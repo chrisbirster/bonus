@@ -85,3 +85,5 @@ Native build and real-browser verification are required before release. Confirm 
 ## Side-by-side gameplay validation
 
 Open http://localhost:6969/validation.html after `npm run dev`. Load the original recording from disk, select a scenario, adjust the reference start, and play/step/scrub the synchronized comparison. Export JSON to share telemetry. The video stays local. `npm run test:gameplay` runs isolated deterministic WASM regressions; see [validation guide](docs/GAMEPLAY-VALIDATION.md).
+
+For `npm run test:browser`, install Google Chrome or Chromium. The runner detects Chrome on PATH and macOS application bundles. For a custom install, use `CHROME_BIN="/path/to/chrome" npm run test:browser`.

@@ -1,11 +1,12 @@
-import {spawn,execFileSync} from "node:child_process";
+import {spawn} from "node:child_process";
+import {findChrome} from "./find-chrome.mjs";
 import {mkdtemp,rm,mkdir,writeFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join,resolve} from "node:path";
 import assert from "node:assert/strict";
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const chrome=process.env.CHROME_BIN||["google-chrome","chromium","chromium-browser"].find(name=>{try{execFileSync(name,["--version"],{stdio:"ignore"});return true}catch{return false}});
-if(!chrome)throw Error("Install Chromium/Chrome or set CHROME_BIN");
+const chrome=findChrome();
+console.log("Browser executable:",chrome);
 const profile=await mkdtemp(join(tmpdir(),"bonus-browser-"));
 const server=spawn(process.execPath,["scripts/serve.mjs"],{env:{...process.env,PORT:"0"},stdio:["ignore","pipe","inherit"]});
 let browser,ws;

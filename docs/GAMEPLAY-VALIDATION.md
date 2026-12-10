@@ -23,3 +23,7 @@ The lab compares the actual Canvas-rendered rider's red/blue color bounds with t
 ### Raster-driven pose correction
 
 The first browser comparison exposed a major mismatch: the recreated standing sprite was taller and narrower than the reference, and inverted flip frames were positioned much too high. The camera is now shifted slightly left of the rider, preserving projection consistency while placing the rider near the reference horizontal anchor. The playable viewport ends at y=574 (original crop approximately y=573), with the ground board near y=571. Standing poses have individual width/height corrections, spins use a 20% scale increase, and each flip uses its measured body-center offset and common source-pixel scale. Flip rendering is independent of physical jump clearance. Browser tests compare known corresponding poses to reference color-bound sizes and vertical centers with provisional ±45 px bounds. These bounds are not pixel-identical requirements or exact original input recovery.
+
+### Browser discovery on macOS
+
+The browser runner detects standard Google Chrome, Chromium and Chrome for Testing bundles under `/Applications` and `~/Applications`, as well as command-line executables. If needed, run `CHROME_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" npm run test:browser`. No browser package is downloaded by npm. An explicit invalid override produces an error rather than silently using another browser.
