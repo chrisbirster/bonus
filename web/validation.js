@@ -7,7 +7,15 @@ async function start() {
   const atlas=await (await fetch("./assets/atlas.json")).json();
   renderer.useAtlas(atlas,await loadImage("./assets/"+atlas.meta.image,atlas.meta.size));
   const game=(await WebAssembly.instantiate(await (await fetch("./game.wasm")).arrayBuffer(),{env:renderer.env})).instance.exports;
-  const replay=createReplay(game), video=$("original");
+  const replay=createReplay(game), video=$("original"), refCanvas=$("reference-view"), refCtx=refCanvas.getContext("2d");
+  function drawReference() {
+    if(video.readyState<2||!video.videoWidth)return;
+    const crop=$("crop").checked?fixture.referenceVideo.cropNormalized:[0,0,1,1];
+    const [x,y,w,h]=crop;
+    refCtx.fillStyle="#080c10";refCtx.fillRect(0,0,800,600);
+    const sw=w*video.videoWidth,sh=h*video.videoHeight,k=Math.min(800/sw,600/sh);
+    refCtx.drawImage(video,x*video.videoWidth,y*video.videoHeight,sw,sh,(800-sw*k)/2,(600-sh*k)/2,sw*k,sh*k);
+  }
   let scenario, playing=false, last=null, fractional=0, url=null, report;
   function offset(){return Math.max(0,Number($("offset").value)||0);}
   function syncVideo(force=false) {
@@ -55,6 +63,9 @@ async function start() {
     $("reference-status").textContent=file.name+" — local only";
   });
   video.addEventListener("loadedmetadata",()=>syncVideo(true));
+  video.addEventListener("loadeddata",drawReference);
+  video.addEventListener("seeked",drawReference);
+  $("crop").addEventListener("change",drawReference);
   video.addEventListener("error",()=>{$("reference-status").textContent="Video could not be decoded. Try a local H.264 MP4 conversion.";});
   $("offset").addEventListener("change",()=>{stop();syncVideo(true);});
   $("timeline").addEventListener("input",()=>{stop();show(Number($("timeline").value),true);});
@@ -69,7 +80,7 @@ async function start() {
     if(video.src){syncVideo(true);video.playbackRate=Number($("speed").value);video.play().catch(()=>{});}
   });
   $("export").addEventListener("click",()=>{
-    const data={...report,referenceStart:offset(),referenceFile:$("reference").files?.[0]?.name??null};
+    const data={...report,cropNormalized:$("crop").checked?fixture.referenceVideo.cropNormalized:[0,0,1,1],referenceStart:offset(),referenceFile:$("reference").files?.[0]?.name??null};
     const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
     const link=document.createElement("a");link.href=URL.createObjectURL(blob);link.download="bonus-"+scenario.id+".json";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
   });
@@ -83,6 +94,7 @@ async function start() {
         else stop();
       }
     }
+    if(playing)drawReference();
     requestAnimationFrame(frame);
   }
   select();document.documentElement.dataset.validationReady="true";requestAnimationFrame(frame);

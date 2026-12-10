@@ -35,3 +35,13 @@ jobs:
           echo "$RUNNER_TEMP/zig" >> "$GITHUB_PATH"
       - run: zig version
       - run: npm test
+      - name: Browser validation smoke
+        if: matrix.zig == '0.16.0'
+        run: node tests/browser-validation.mjs
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.zig == '0.16.0'
+        with:
+          name: validation-browser-screenshots
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7

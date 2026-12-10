@@ -193,7 +193,7 @@
           1.125,
           1.375
         ],
-        "score": null
+        "score": 3000
       },
       "inputs": [
         {
@@ -211,5 +211,17 @@
       "reference": null,
       "inputs": []
     }
-  ]
+  ],
+  "referenceVideo": {
+    "width": 3820,
+    "height": 2088,
+    "fps": 60,
+    "cropNormalized": [
+      0.17801047120418848,
+      0,
+      0.7492146596858639,
+      1
+    ],
+    "cropNote": "Approximate game viewport, measured on the Dec 9 recording; disable crop for other videos."
+  }
 }
