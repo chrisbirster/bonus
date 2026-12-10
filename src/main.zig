@@ -119,6 +119,9 @@ export fn is_riding() u32 {
     return @intFromBool(!state.crashed and !state.paused and state.air <= 0);
 }
 export fn validation_setup(scenario: u32) u32 { return @intFromBool(telemetry.setup(&state, scenario)); }
+export fn validation_timing_setup(kind: u32, offset: f32, speed: f32, duration: f32, scale: f32) u32 {
+    return @intFromBool(telemetry.timingSetup(&state, kind, offset, speed, duration, scale));
+}
 export fn validation_read(id: u32) f32 { return telemetry.read(&state, id); }
 export fn get_steer() f32 { return state.steer; }
 export fn get_score() u32 { return state.score; }

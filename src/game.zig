@@ -101,7 +101,17 @@ fn hitRadius(kind: Kind) f32 {
     };
 }
 
+// Read-only diagnostic record of the last boulder/ramp center crossing.
+// Status: 0 none, 1 cleared boulder, 2 boulder crash, 3 ramp launch,
+// 4 ramp crossed while already airborne, 5 outside lateral hit area.
+pub const Contact = struct {
+    status: u32 = 0,
+    distance: f32 = 0,
+    delta_x: f32 = 0,
+    remaining_air: f32 = 0,
+};
 pub const Game = struct {
+    contact: Contact = .{},
     settings: config.Settings = .{},
     progress: level.Progress = .{},
     debug_draw: bool = false,
@@ -220,8 +230,17 @@ pub const Game = struct {
                 const contact_time = previous / speed;
                 const fraction = std.math.clamp(contact_time / @max(dt, 0.000001), 0, 1);
                 const contact_x = previous_x + (self.x - previous_x) * fraction;
-                if (@abs(object.x - contact_x) >= hitRadius(object.kind)) continue;
                 const remaining = @max(0, air_before - contact_time);
+                const overlaps = @abs(object.x - contact_x) < hitRadius(object.kind);
+                if (object.kind == .ice or object.kind == .ramp) {
+                    self.contact = .{
+                        .status = if (!overlaps) 5 else if (object.kind == .ice) (if (remaining > 0) @as(u32, 1) else 2) else if (remaining > 0 or self.air > 0) 4 else 3,
+                        .distance = self.distance - speed * dt + previous,
+                        .delta_x = contact_x - object.x,
+                        .remaining_air = remaining,
+                    };
+                }
+                if (!overlaps) continue;
                 if (object.kind == .ramp) {
                     if (remaining > 0 or self.air > 0) continue;
                     self.beginFlight(keys, true);

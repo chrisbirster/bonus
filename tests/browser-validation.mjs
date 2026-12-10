@@ -112,6 +112,17 @@ try {
   assert.ok(await evaluate('JSON.parse(document.querySelector("#metrics").textContent).measured.camera.replayBoardRangePixels>80'));
   await evaluate('document.querySelector("#reset-tuning").click()');
   assert.equal(await evaluate('JSON.parse(document.querySelector("#metrics").textContent).measured.camera.withinProvisionalTolerance'),true);
+  await cdp("Page.navigate",{url:url+"/timing.html"});
+  await until('document.documentElement.dataset.timingReady==="true"');
+  assert.equal(await evaluate('document.querySelector("#sweep").children.length'),57);
+  assert.equal(await evaluate('document.querySelector("#result").dataset.classification'),"success");
+  await evaluate('document.querySelector("#at-press").click()');
+  assert.ok(await evaluate('Number(document.querySelector("#timeline").value)>0'));
+  await evaluate('document.querySelector("#offset").value=.25;document.querySelector("#offset").dispatchEvent(new Event("change"))');
+  assert.equal(await evaluate('document.querySelector("#result").dataset.classification'),"miss");
+  await evaluate('document.querySelector("#offset").value=0;document.querySelector("#offset").dispatchEvent(new Event("change"));document.querySelector("#rate").value=1;document.querySelector("#practice").click()');
+  await evaluate('document.querySelector("#slope").dispatchEvent(new KeyboardEvent("keydown",{code:"Space",bubbles:true,cancelable:true}))');
+  await until('document.querySelector("#live").dataset.pressed==="true"');
   // Instrument only the test page, preserving the real WASM implementation.
   // Verify actual keyboard events reach the engine with the Space-edge
   // direction snapshot, even when the arrow is released before a frame.
@@ -136,7 +147,8 @@ try {
     await evaluate(`(()=>{
       window.__bonusGame.validation_setup(${setup});
       window.__bonusJumpEdges.length=0;
-      const key=(type,code)=>window.dispatchEvent(new KeyboardEvent(type,{code,bubbles:true,cancelable:true}));
+      const canvas=document.querySelector("#game");canvas.focus();
+      const key=(type,code)=>canvas.dispatchEvent(new KeyboardEvent(type,{code,bubbles:true,cancelable:true}));
       const arrow=${JSON.stringify(arrow)};
       if(arrow)key("keydown",arrow);
       key("keydown","Space");key("keyup","Space");

@@ -87,3 +87,7 @@ Native build and real-browser verification are required before release. Confirm 
 Open http://localhost:6969/validation.html after `npm run dev`. Load the original recording from disk, select a scenario, adjust the reference start, and play/step/scrub the synchronized comparison. Export JSON to share telemetry. The video stays local. `npm run test:gameplay` runs isolated deterministic WASM regressions; see [validation guide](docs/GAMEPLAY-VALIDATION.md).
 
 For `npm run test:browser`, install Google Chrome or Chromium. The runner detects Chrome on PATH and macOS application bundles. For a custom install, use `CHROME_BIN="/path/to/chrome" npm run test:browser`.
+
+## Jump timing lab
+
+Open http://localhost:6969/timing.html after rebuilding. Sweep Space presses from 1200 ms before contact to 200 ms after, see the real WASM replay and lateral collision line, or practice at slow speed. Adjust obstacle offset, speed, duration and scale or load saved tuning. Blue ramp cells mean a manual jump rather than a ramp launch. `npm test` checks timing outcomes against actual WASM. The lab is isolated; no changes to hit radii or collision rules.

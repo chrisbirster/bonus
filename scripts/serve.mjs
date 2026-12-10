@@ -10,6 +10,8 @@ const files = new Map([
   ["/replay.js", ["replay.js", "text/javascript; charset=utf-8"]],
   ["/validation.js", ["validation.js", "text/javascript; charset=utf-8"]],
   ["/validation.html", ["validation.html", "text/html; charset=utf-8"]],
+  ["/timing.html", ["timing.html", "text/html; charset=utf-8"]],
+  ["/timing.js", ["timing.js", "text/javascript; charset=utf-8"]],
   ["/reference-gameplay.json", ["reference-gameplay.json", "application/json"]],
   ["/reference-measurements.json", ["reference-measurements.json", "application/json"]],
   ["/measurements.js", ["measurements.js", "text/javascript; charset=utf-8"]],

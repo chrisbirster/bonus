@@ -174,5 +174,5 @@ export function mountTuning(game,clearInput) {
     catch { json.hidden = false; json.focus(); json.select(); feedback.textContent = "Select and copy the JSON below."; }
   });
   sync();
-  return { toggle: () => show(panel.hidden), contains: node => panel.contains(node) };
+  return { toggle: () => show(panel.hidden), contains: node => node instanceof Node && panel.contains(node) };
 }

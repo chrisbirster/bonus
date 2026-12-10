@@ -1,5 +1,8 @@
 const game = @import("../game.zig");
 const camera = @import("../camera.zig");
+const std = @import("std");
+const collision = @import("../collision.zig");
+const ramp = @import("../render/ramp.zig");
 
 // Stable numeric field IDs; read-only metrics for the isolated replay player.
 pub fn read(state: *const game.Game, id: u32) f32 {
@@ -40,6 +43,15 @@ pub fn read(state: *const game.Game, id: u32) f32 {
         },
         16 => floor.x + (board.x - floor.x) * @cos(state.bank) - (board.y - floor.y) * @sin(state.bank),
         17 => floor.y + (board.x - floor.x) * @sin(state.bank) + (board.y - floor.y) * @cos(state.bank),
+        18 => state.objects[0].z,
+        19 => state.objects[0].x,
+        20 => if (state.objects[0].kind == .ramp) ramp.half_width else collision.radius(state.objects[0].kind),
+        21 => @floatFromInt(state.contact.status),
+        22 => state.contact.distance,
+        23 => state.contact.delta_x,
+        24 => state.contact.remaining_air,
+        25 => @floatFromInt(@intFromBool(state.ramp_trick)),
+        26 => if (state.objects[0].kind == .ramp) ramp.half_width else state.settings.boulder_scale / (2 * cam.config.lateral_units),
         else => 0,
     };
 }
@@ -67,5 +79,19 @@ pub fn setup(state: *game.Game, scenario: u32) bool {
         const kind: game.Kind = switch (scenario) { 2 => .ice, 3 => .ramp, else => .tree };
         state.objects[0] = .{ .kind = kind, .x = 0, .z = 9 };
     }
+    return true;
+}
+
+// Isolated timing sandbox, never invoked by normal gameplay.
+pub fn timingSetup(state: *game.Game, kind: u32, offset: f32, speed: f32, duration: f32, scale: f32) bool {
+    if (kind > 1 or !std.math.isFinite(offset)) return false;
+    if (!setup(state, if (kind == 0) 2 else 3)) return false;
+    state.settings.set(.downhill_speed, speed);
+    state.settings.set(.jump_duration, duration);
+    state.settings.set(.boulder_scale, scale);
+    state.objects[0].x = std.math.clamp(offset, -1.5, 1.5);
+    state.objects[0].z = state.settings.downhill_speed * 1.5;
+    state.debug_draw = true;
+    state.progress.banner_time = 0;
     return true;
 }
