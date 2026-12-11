@@ -19,7 +19,7 @@ function drawMenu() {
   ctx.font="22px Arial"; ctx.fillText("Best score: "+best.toLocaleString("en-US"),400,236);
   ctx.fillStyle="#7dd8ff"; ctx.font="bold 30px Arial"; ctx.fillText(screen==="help"?"HOW TO PLAY":"Press Enter or Space to start",400,300);
   ctx.fillStyle="#fff"; ctx.font="20px Arial";
-  ctx.fillText("← → / A D: carve   ·   Space: jump + trick",400,350);
+  ctx.fillText("← → / A D: carve   ·   Space near boulder/ramp",400,350);
   ctx.fillText("Space: backflip   ·   ← / → + Space: spin",400,382);
   ctx.fillText("Score points to advance. Level 10 has no limit.",400,414);
   ctx.fillText("P: pause   R: restart   F2: tune   F3: collision guides",400,446);

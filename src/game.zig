@@ -110,6 +110,8 @@ pub const Contact = struct {
     delta_x: f32 = 0,
     remaining_air: f32 = 0,
 };
+// Provisional obstacle-relative Space window, in seconds rather than world units.
+pub const trick_launch_window: f32 = 0.20;
 pub const Game = struct {
     contact: Contact = .{},
     settings: config.Settings = .{},
@@ -170,17 +172,23 @@ pub const Game = struct {
             const intent = if (keys & jump != 0) keys else self.jump_buffer_keys;
             self.jump_buffer = 0;
             self.jump_buffer_keys = 0;
-            // Space on the ramp approach uses the same launch as its lip,
-            // not an unrelated jump that accidentally suppresses the ramp.
-            var on_ramp = false;
+            // Space only launches a trick if the rider is aligned with a
+            // nearby blue boulder or ramp. Choose the nearest eligible object.
+            var nearest: ?Object = null;
             for (self.activeObjects()) |o| {
-                if (o.enabled and o.kind == .ramp and o.z > 0 and o.z <= ramp.length and @abs(o.x - self.x) < ramp.half_width) {
-                    on_ramp = true;
-                    break;
-                }
+                if (!o.enabled or (o.kind != .ice and o.kind != .ramp)) continue;
+                if (o.z <= 0 or o.z > self.settings.downhill_speed * trick_launch_window) continue;
+                if (@abs(o.x - self.x) >= hitRadius(o.kind)) continue;
+                if (nearest == null or o.z < nearest.?.z) nearest = o;
             }
-            self.beginFlight(intent, on_ramp);
-            started = true;
+            if (nearest) |o| {
+                self.beginFlight(intent, o.kind == .ramp, true);
+                started = true;
+            } else if (self.pending_low_hit > 0) {
+                // Keep the existing stump recovery, without a scored trick.
+                self.beginFlight(intent, false, false);
+                started = true;
+            }
         }
         const target: f32 = if (keys & left != 0 and keys & right == 0) -1 else if (keys & right != 0 and keys & left == 0) 1 else 0;
         const previous_x = self.x;
@@ -243,7 +251,7 @@ pub const Game = struct {
                 if (!overlaps) continue;
                 if (object.kind == .ramp) {
                     if (remaining > 0 or self.air > 0) continue;
-                    self.beginFlight(keys, true);
+                    self.beginFlight(keys, true, keys & jump != 0 or tricks.requested(keys) != null);
                 } else if (collision.isLow(object.kind)) {
                     // Boulders use the original arcade rule: a jump that is
                     // active at contact clears the rock. The rendered parabola
@@ -317,7 +325,7 @@ pub const Game = struct {
         }
     }
 
-    fn beginFlight(self: *Game, keys: u32, from_ramp: bool) void {
+    fn beginFlight(self: *Game, keys: u32, from_ramp: bool, perform_trick: bool) void {
         self.events |= 1;
         self.air = if (from_ramp) ramp_air else self.settings.jump_duration;
         self.airtime = self.air;
@@ -327,6 +335,7 @@ pub const Game = struct {
         self.sequence.result.ramp = from_ramp;
         self.animation_state.begin();
         self.pending_low_hit = 0;
+        if (!perform_trick) return;
         const explicit = tricks.requested(keys);
         const kind = explicit orelse tricks.contextual(keys);
         self.requestTrick(kind);
@@ -405,14 +414,14 @@ test "near objects project lower and larger" {
     try std.testing.expect(near.y > far.y and near.pixels_per_unit > far.pixels_per_unit);
 }
 
-test "ramp launches and landing awards points" {
+test "ramp launches without Space but does not award trick points" {
     var g: Game = .{};
     for (&g.objects) |*o| o.x = 2;
     g.objects[0] = .{ .kind = .ramp, .x = 0, .z = 0.1 };
     g.update(0.05, 0);
     try std.testing.expect(g.air > 0);
     for (0..20) |_| g.update(0.05, 0);
-    try std.testing.expectEqual(@as(u32, 1500), g.last_points);
+    try std.testing.expectEqual(@as(u32, 0), g.last_points);
 }
 
 test "obstacle collision and reset" {
@@ -434,8 +443,9 @@ test "steering stays on slope" {
     try std.testing.expect(g.x <= track_half_width and g.x > 1);
 }
 
-test "space jumps and pause freezes simulation" {
+test "obstacle jump and pause freezes simulation" {
     var g: Game = .{};
+    g.objects[0] = .{ .kind = .ice, .x = 0, .z = 0.1 };
     g.update(0.02, jump);
     try std.testing.expect(g.air > 0 and !g.ramp_trick);
     const air = g.air;
@@ -450,6 +460,7 @@ test "space jumps and pause freezes simulation" {
 }
 test "speed is increased and a jump cannot restart midair" {
     var g: Game = .{};
+    g.objects[0] = .{ .kind = .ice, .x = 0, .z = 0.1 };
     g.update(0.05, jump);
     const air = g.air;
     g.update(0.05, jump);
@@ -489,9 +500,10 @@ test "row recycling preserves bounded object count and spacing" {
     try std.testing.expect(g.objects[1].z - g.objects[0].z < row_spacing);
 }
 
-test "manual jump can score a completed grab and only on landing" {
+test "boulder jump can score a completed grab and only on landing" {
     var g: Game = .{};
     for (&g.objects) |*o| o.x = 3;
+    g.objects[0] = .{ .kind = .ice, .x = 0, .z = 0.1 };
     g.update(0.05, jump | tricks.grab_key);
     for (0..4) |_| g.update(0.05, 0);
     try std.testing.expectEqual(@as(u32, 0), g.last_points);
@@ -591,6 +603,7 @@ test "tuning updates simulation and survives restart" {
     s.set(.jump_duration, 1);
     g.applySettings(s);
     try std.testing.expectEqual(@as(usize, 40), g.activeObjects().len);
+    g.objects[0] = .{ .kind = .ice, .x = 0, .z = 0.1 };
     g.update(0.04, jump);
     try std.testing.expectApproxEqAbs(@as(f32, 1), g.distance, 0.001);
     try std.testing.expectApproxEqAbs(@as(f32, 0.96), g.air, 0.001);
@@ -626,10 +639,11 @@ test "tree cannot be jumped and low obstacle can be cleared at apex" {
     g.update(0.016, 0);
     try std.testing.expect(g.crashed);
 }
-test "jump buffer triggers on next grounded step" {
+test "jump buffer triggers on next grounded step only with nearby obstacle" {
     var g: Game = .{};
     for (&g.objects) |*o| o.x = 5;
     g.air = 0.01;
+    g.objects[0] = .{ .kind = .ice, .x = 0, .z = 1.0 };
     g.update(0.016, jump);
     try std.testing.expectEqual(@as(f32, 0), g.air);
     g.update(0.016, 0);
@@ -686,11 +700,11 @@ test "survival points advance level and level ten never finishes" {
 }
 
 
-test "boulder clearance is continuous throughout an active jump at 120 Hz" {
+test "boulder clearance is continuous throughout the allowed launch window at 120 Hz" {
     const dt: f32 = 1.0 / 120.0;
     // Cover the entire launch, rise, apex and descent, including the old
     // gap after the 75 ms grace period and before physical clearance.
-    for (0..84) |frames| {
+    for (0..24) |frames| {
         var g: Game = .{};
         for (&g.objects) |*o| o.x = 5;
         const lead = (@as(f32, @floatFromInt(frames)) + 0.5) * dt;
@@ -702,7 +716,7 @@ test "boulder clearance is continuous throughout an active jump at 120 Hz" {
     }
 }
 
-test "boulder contact after jump expires is still a wipeout" {
+test "press outside launch window does not prevent a boulder wipeout" {
     const dt: f32 = 1.0 / 120.0;
     var g: Game = .{};
     for (&g.objects) |*o| o.x = 5;
@@ -778,4 +792,28 @@ test "Space on ramp approach starts ramp flight once and preserves chosen trick"
     for (0..140) |_| g.update(1.0 / 120.0, 0);
     try std.testing.expectEqual(@as(u32, 1500), g.last_points);
     try std.testing.expectEqual(@as(u32, 1), g.last_result.actions);
+}
+
+test "empty snow and misaligned obstacles cannot launch or score tricks" {
+    for ([_]u32{ jump, jump | left, jump | right, jump | tricks.combo_key }) |keys| {
+        for ([_]Kind{ .ice, .ramp }) |kind| {
+            var g: Game = .{};
+            for (&g.objects) |*o| o.enabled = false;
+            g.objects[0] = .{ .kind = kind, .x = 1, .z = 0.5 };
+            g.update(1.0 / 120.0, keys);
+            try std.testing.expect(g.air == 0 and g.events & 1 == 0);
+            g.objects[0].enabled = false;
+            for (0..120) |_| g.update(1.0 / 120.0, keys);
+            try std.testing.expect(g.air == 0 and g.last_points == 0 and g.events & 8 == 0);
+        }
+    }
+}
+test "too early Space is ignored even on a centered ramp" {
+    var g: Game = .{};
+    for (&g.objects) |*o| o.enabled = false;
+    g.objects[0] = .{ .kind = .ramp, .x = 0, .z = 5 };
+    g.update(1.0 / 120.0, jump);
+    try std.testing.expect(g.air == 0 and g.events & 1 == 0);
+    for (0..180) |_| g.update(1.0 / 120.0, 0);
+    try std.testing.expect(g.last_points == 0 and !g.crashed);
 }

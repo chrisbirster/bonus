@@ -46,7 +46,7 @@ try {
   await cdp("Runtime.enable");await cdp("Page.enable");
   await cdp("Page.navigate",{url:url+"/validation.html"});
   await until('document.documentElement.dataset.validationReady==="true"');
-  assert.equal(await evaluate('document.querySelector("#scenario").options.length'),18);
+  assert.equal(await evaluate('document.querySelector("#scenario").options.length'),19);
   assert.equal(await evaluate('JSON.parse(document.querySelector("#metrics").textContent).metrics.trickPoints'),1000);
   assert.ok(await evaluate('JSON.parse(document.querySelector("#metrics").textContent).measured.meanAbsoluteSizeDelta.every(Number.isFinite)'));
   const visualReports={};
@@ -146,6 +146,7 @@ try {
   for(const [setup,arrow,points,direction] of [[2,null,1500,0],[2,"ArrowLeft",1000,1],[2,"ArrowRight",1000,2],[3,"ArrowRight",1000,2]]) {
     await evaluate(`(()=>{
       window.__bonusGame.validation_setup(${setup});
+      for(let i=0;i<48;i++)window.__bonusGame.update(1/120,0);
       window.__bonusJumpEdges.length=0;
       const canvas=document.querySelector("#game");canvas.focus();
       const key=(type,code)=>canvas.dispatchEvent(new KeyboardEvent(type,{code,bubbles:true,cancelable:true}));

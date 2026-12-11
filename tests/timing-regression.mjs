@@ -20,7 +20,9 @@ assert.equal(runTiming(game,{...base,offset:.25},100).contact.contact,5);
 const ramp={...base,kind:1};
 assert.equal(runTiming(game,ramp,null).contact.contact,3);
 assert.equal(classify(runTiming(game,ramp,50),1),"success");
-assert.equal(classify(runTiming(game,ramp,300),1),"manual");
+assert.equal(classify(runTiming(game,ramp,300),1),"none");
+assert.equal(runTiming(game,ramp,null).final.points,0);
+assert.equal(runTiming(game,base,300).final.crashed,true);
 for(const speed of [5,40]){
   const fast=runTiming(game,{...base,speed},100);
   assert.equal(fast.contact.contact,1);

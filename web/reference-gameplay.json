@@ -122,7 +122,7 @@
     },
     {
       "id": "ramp",
-      "label": "Automatic ramp / neutral backflip",
+      "label": "Ramp without Space / unscored launch",
       "setup": 3,
       "seconds": 1.75,
       "reference": null,
@@ -130,42 +130,42 @@
     },
     {
       "id": "spin",
-      "label": "360 / Left + Space",
-      "setup": 1,
-      "seconds": 1.4,
+      "label": "360 / boulder + Left + Space",
+      "setup": 2,
+      "seconds": 1.9,
       "reference": null,
       "inputs": [
         {
-          "from": 1,
-          "to": 1,
+          "from": 51,
+          "to": 51,
           "bits": 9
         }
       ]
     },
     {
       "id": "720",
-      "label": "720",
-      "setup": 1,
-      "seconds": 1.8,
+      "label": "720 / boulder (test input)",
+      "setup": 2,
+      "seconds": 2.3,
       "reference": null,
       "inputs": [
         {
-          "from": 1,
-          "to": 1,
+          "from": 51,
+          "to": 51,
           "bits": 264
         }
       ]
     },
     {
       "id": "flip",
-      "label": "Backflip / Space",
-      "setup": 1,
-      "seconds": 1.4,
+      "label": "Backflip / boulder + Space",
+      "setup": 2,
+      "seconds": 1.9,
       "reference": null,
       "inputs": [
         {
-          "from": 1,
-          "to": 1,
+          "from": 51,
+          "to": 51,
           "bits": 8
         }
       ]
@@ -357,6 +357,30 @@
         {
           "from": 51,
           "to": 51,
+          "bits": 10
+        }
+      ]
+    },
+    {
+      "id": "empty-space",
+      "label": "Empty snow / Space (no trick)",
+      "setup": 1,
+      "seconds": 2,
+      "reference": null,
+      "inputs": [
+        {
+          "from": 1,
+          "to": 1,
+          "bits": 8
+        },
+        {
+          "from": 50,
+          "to": 50,
+          "bits": 9
+        },
+        {
+          "from": 100,
+          "to": 100,
           "bits": 10
         }
       ]

@@ -28,7 +28,10 @@ assert.ok(reports.reverse.final.x<reports["carve-right"].final.x);
 assert.ok(Math.abs(reports["carve-left"].maxBankDegrees-reports["carve-right"].maxBankDegrees)<.001);
 assert.ok(reports["rock-spin"].takeoff<.5);
 assert.equal(reports["rock-spin"].trickPoints,1000);
-assert.equal(reports.ramp.trickPoints,1500);
+assert.equal(reports.ramp.trickPoints,0);
+assert.equal(reports['empty-space'].takeoff,null);
+assert.equal(reports['empty-space'].trickPoints,0);
+assert.equal(reports['empty-space'].final.crashed,false);
 for(const [id,points] of [["rock-flip",1500],["rock-spin-right",1000],["ramp-flip",1500],["ramp-spin-left",1000],["ramp-spin-right",1000]]){
   assert.equal(reports[id].final.crashed,false,id);
   assert.equal(reports[id].trickPoints,points,id);

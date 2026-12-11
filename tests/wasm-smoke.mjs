@@ -33,6 +33,10 @@ assert.equal(game.get_tuning(7),40);
 game.reset_tuning();
 assert.equal(game.get_tuning(7),16);
 game.update(1/120,8);
+assert.equal(game.take_events()&1,0);
+assert.equal(game.validation_setup(2),1);
+for(let i=0;i<48;i++)game.update(1/120,0);
+game.update(1/120,8);
 assert.ok(game.take_events()&1);
 assert.equal(game.take_events(),0);
 game.update(1/120,16);game.render();assert.equal(hudArgs[4],1);
@@ -42,7 +46,8 @@ assert.ok(game.get_score()>=0);
 // Replay calibrated aerial poses using the real WASM at 120 Hz.
 // These are regression targets from the audit, not exact original engine traces.
 function replay(key, frames) {
-  game.update(0,4); trick=undefined;
+  assert.equal(game.validation_setup(2),1); trick=undefined;
+  for(let i=0;i<48;i++)game.update(1/120,0);
   const samples=[];
   for(let i=1;i<=frames;i++) {
     game.update(1/120,i===1?(8|key):0);
