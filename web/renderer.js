@@ -23,7 +23,21 @@ function triangle(ax, ay, bx, by, cx, cy, rgb) {
 }
 
 // Bank only the world layer; HUD and pause text remain fixed.
-let worldBank = 0;
+let worldBank = 0, debugEnabled = false;
+let debugBounds = [];
+function debug_begin(enabled) { debugEnabled = Boolean(enabled); debugBounds = []; }
+function debug_line(ax,ay,bx,by) {
+  ctx.save();ctx.strokeStyle="#00e83c";ctx.lineWidth=2;ctx.setLineDash([]);
+  ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.stroke();ctx.restore();
+}
+function debug_end() {
+  if(!debugEnabled)return;
+  ctx.save();ctx.strokeStyle="#00e83c";ctx.lineWidth=1.5;ctx.setLineDash([5,3]);
+  for(const box of debugBounds){
+    ctx.setTransform(box.transform);ctx.strokeRect(box.x,box.y,box.w,box.h);
+  }
+  ctx.restore();
+}
 function world_begin(bank, pivotX, pivotY) {
   worldBank = bank;
   if(layerCtx){layerCtx.setTransform(1,0,0,1,0,0);layerCtx.clearRect(0,0,800,600);}
@@ -76,8 +90,9 @@ function sprite(id, x, y, w, h) {
   if (!image || !entry) return placeholder(id, x, y, h / (id <= 11 ? 110 : id === 12 || id === 13 ? 145 : id === 14 ? 28 : id === 17 ? 18 : 28));
   const { x: sx, y: sy, w: sw, h: sh } = entry.frame;
   const dw = w > 0 ? w : h * sw / sh;
-  ctx.drawImage(image, sx, sy, sw, sh,
-    x - dw * entry.anchor.x, y - h * entry.anchor.y, dw, h);
+  const left=x-dw*entry.anchor.x,top=y-h*entry.anchor.y;
+  ctx.drawImage(image,sx,sy,sw,sh,left,top,dw,h);
+  if(debugEnabled && id<=15)debugBounds.push({transform:ctx.getTransform(),x:left,y:top,w:dw,h});
 }
 
 function rider_sprite(id, x, y, w, h, lean) {
@@ -151,7 +166,7 @@ function hud(score, level, target, crashed, paused, banner) {
       }
       return count>=25?[x0,y0,x1-x0+1,y1-y0+1]:null;
     },
-    env: { rect, world_begin, world_end, path_begin, path_point, path_fill, sprite, hud, trick_text, rider_sprite },
+    env: { debug_begin, debug_end, debug_line, rect, world_begin, world_end, path_begin, path_point, path_fill, sprite, hud, trick_text, rider_sprite },
     useAtlas(atlas, png) { frames = Object.values(atlas.frames).sort((a,b) => a.id - b.id); image = png; }
   };
 }

@@ -91,3 +91,5 @@ For `npm run test:browser`, install Google Chrome or Chromium. The runner detect
 ## Jump timing lab
 
 Open http://localhost:6969/timing.html after rebuilding. Sweep Space presses from 1200 ms before contact to 200 ms after, see the real WASM replay and lateral collision line, or practice at slow speed. Adjust obstacle offset, speed, duration and scale or load saved tuning. Blue ramp cells mean a manual jump rather than a ramp launch. `npm test` checks timing outcomes against actual WASM. The lab is isolated; no changes to hit radii or collision rules.
+
+Developer hitbox overlay: press F3 or enable Green hitbox outlines in F2. Dashed green outlines show sprite rectangles, solid green marks actual tree footprints and low-obstacle/ramp contact lines, and the small square marks the rider's ground collision point. The marker has no collision radius. Ramp surface and low-object height guides are visual aids; contact is evaluated by the engine, not overlapping artwork rectangles.

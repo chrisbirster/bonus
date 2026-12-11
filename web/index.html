@@ -39,6 +39,8 @@ canvas:focus-visible { outline: 2px solid #7dd8ff; }
 <aside id="tuning-panel" aria-label="Developer tuning" hidden>
   <header><h2>Developer tuning</h2><button id="tuning-close" type="button">Close (F2)</button></header>
   <p>Changes apply live. Object count refreshes the course on release. Jump duration applies to the next jump. Use Play to return keyboard focus.</p>
+  <label><input id="debug-hitboxes" type="checkbox"> Green hitbox outlines (F3)</label>
+  <p>Dashed = artwork bounds. Solid = collision footprint/contact line. Small square = rider ground contact point.</p>
   <div id="tuning-fields"></div>
   <div class="tuning-actions">
     <button id="tuning-play" type="button">Play</button>

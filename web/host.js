@@ -22,7 +22,7 @@ function drawMenu() {
   ctx.fillText("← → / A D: carve   ·   Space near boulder/ramp",400,350);
   ctx.fillText("Space: backflip   ·   ← / → + Space: spin",400,382);
   ctx.fillText("Score points to advance. Level 10 has no limit.",400,414);
-  ctx.fillText("P: pause   R: restart   F2: tune   F3: collision guides",400,446);
+  ctx.fillText("P: pause   R: restart   F2: tune   F3: hitbox outlines",400,446);
 }
 
 async function start() {
@@ -76,6 +76,9 @@ async function start() {
   function pressJump(){jump=8|4096|(steeringBits()<<10);}
   function clearInput() { keys.clear(); touchHeld.clear(); clock?.clearEdges(); reset = pause = false; jump = 0; }
   const tuning = mountTuning(game,clearInput);
+  const hitboxes=document.getElementById("debug-hitboxes");
+  function toggleHitboxes(){hitboxes.checked=Boolean(game.toggle_debug());}
+  hitboxes.addEventListener("change",()=>{toggleHitboxes();canvas.focus();});
   clock = makeClock((dt,bits)=>game.update(dt,bits));
   function begin() {
     audio.unlock(); clearInput(); game.update(0,4); clock.reset(); screen="playing"; canvas.focus();
@@ -108,11 +111,11 @@ async function start() {
       if (!event.repeat) tuning.toggle();
       return;
     }
+    if(event.code==="F3"){event.preventDefault();if(!event.repeat)toggleHitboxes();return;}
     if (!recognized.has(event.code) || tuning.contains(event.target) || event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement) return;
     event.preventDefault();
     audio.unlock();
     if(event.code==="Escape" && !event.repeat) { menu(); return; }
-    if(event.code==="F3" && !event.repeat) { game.toggle_debug(); return; }
     if(screen!=="playing") {
       if(!event.repeat && (event.code==="Space"||event.code==="Enter"||event.code==="KeyR")) begin();
       return;

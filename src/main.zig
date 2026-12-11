@@ -7,6 +7,9 @@ const animation = @import("player/animation.zig");
 const telemetry = @import("debug/telemetry.zig");
 
 // The browser provides these primitives. Zig controls all drawing decisions.
+extern "env" fn debug_begin(enabled: u32) void;
+extern "env" fn debug_end() void;
+extern "env" fn debug_line(ax: f32, ay: f32, bx: f32, by: f32) void;
 extern "env" fn rect(x: f32, y: f32, w: f32, h: f32, rgb: u32) void;
 extern "env" fn world_begin(bank: f32, pivot_x: f32, pivot_y: f32) void;
 extern "env" fn world_end() void;
@@ -127,30 +130,59 @@ export fn get_steer() f32 { return state.steer; }
 export fn get_score() u32 { return state.score; }
 export fn is_finished() u32 { return @intFromBool(state.crashed); }
 
+fn debugEdge(cam: camera.Camera, a: camera.Vec3, b: camera.Vec3) void {
+    const p = cam.project(a) orelse return;
+    const q = cam.project(b) orelse return;
+    debug_line(p.x, p.y, q.x, q.y);
+}
+fn debugFootprint(cam: camera.Camera, x: f32, z: f32, radius: f32, depth: f32) void {
+    const a: camera.Vec3 = .{ .x = x-radius, .y = 0, .z = z-depth };
+    const b: camera.Vec3 = .{ .x = x+radius, .y = 0, .z = z-depth };
+    const c: camera.Vec3 = .{ .x = x+radius, .y = 0, .z = z+depth };
+    const d: camera.Vec3 = .{ .x = x-radius, .y = 0, .z = z+depth };
+    debugEdge(cam,a,b);
+    if (depth > 0) {
+        debugEdge(cam,b,c);
+        debugEdge(cam,c,d);
+        debugEdge(cam,d,a);
+    }
+}
 fn drawDebug(cam: camera.Camera) void {
     if (!state.debug_draw) return;
     for (state.activeObjects()) |o| {
         if (!o.enabled or o.z < -2 or o.z > game.max_depth) continue;
-        const radius = if (o.kind == .ramp) ramp.half_width else collision.radius(o.kind);
-        const a = cam.project(.{ .x = o.x - radius, .y = 0, .z = o.z }) orelse continue;
-        const b = cam.project(.{ .x = o.x + radius, .y = 0, .z = o.z }) orelse continue;
-        rect(a.x, a.y - 2, b.x - a.x, 4, 0xe5211a);
-        if (o.kind == .tree or o.kind == .small_tree) {
-            const front = cam.project(.{ .x = o.x, .y = 0, .z = o.z - collision.depthRadius(o.kind) }) orelse continue;
-            const back = cam.project(.{ .x = o.x, .y = 0, .z = o.z + collision.depthRadius(o.kind) }) orelse continue;
-            rect(a.x, back.y, 2, front.y - back.y, 0xe5211a);
-            rect(b.x, back.y, 2, front.y - back.y, 0xe5211a);
+        const radius = collision.radius(o.kind);
+        // Trees have a swept rectangular trunk footprint. Low obstacles
+        // and ramps use a zero-depth center/lip crossing, not sprite AABBs.
+        const depth: f32 = if (o.kind == .tree or o.kind == .small_tree) collision.depthRadius(o.kind) else 0;
+        debugFootprint(cam,o.x,o.z,radius,depth);
+        if (o.kind == .ramp) {
+            const a: camera.Vec3 = .{ .x = o.x-radius, .y = 0, .z = o.z-ramp.length };
+            const b: camera.Vec3 = .{ .x = o.x+radius, .y = 0, .z = o.z-ramp.length };
+            const c: camera.Vec3 = .{ .x = o.x+radius, .y = ramp.height, .z = o.z };
+            const d: camera.Vec3 = .{ .x = o.x-radius, .y = ramp.height, .z = o.z };
+            debugEdge(cam,a,b); debugEdge(cam,b,c); debugEdge(cam,c,d); debugEdge(cam,d,a);
         }
         if (collision.isLow(o.kind)) {
-            const top = cam.project(.{ .x = o.x, .y = collision.obstacleHeight(o.kind, state.settings.boulder_scale, state.settings.stump_scale), .z = o.z }) orelse continue;
-            rect(top.x - 2, top.y, 4, a.y - top.y, 0x1552a0);
+            const h = collision.obstacleHeight(o.kind,state.settings.boulder_scale,state.settings.stump_scale);
+            debugEdge(cam,.{.x=o.x-radius,.y=0,.z=o.z},.{.x=o.x-radius,.y=h,.z=o.z});
+            debugEdge(cam,.{.x=o.x+radius,.y=0,.z=o.z},.{.x=o.x+radius,.y=h,.z=o.z});
+            debugEdge(cam,.{.x=o.x-radius,.y=h,.z=o.z},.{.x=o.x+radius,.y=h,.z=o.z});
         }
     }
+    // A point is the actual player collision model. The square marks it;
+    // its eight-pixel size is only a visual aid, not an added collision radius.
+    const p = cam.project(.{ .x = state.x, .y = 0, .z = 0 }) orelse return;
+    debug_line(p.x-4,p.y-4,p.x+4,p.y-4);
+    debug_line(p.x+4,p.y-4,p.x+4,p.y+4);
+    debug_line(p.x+4,p.y+4,p.x-4,p.y+4);
+    debug_line(p.x-4,p.y+4,p.x-4,p.y-4);
 }
 
 export fn render() void {
     const cam = camera.Camera.following(state.camera_x);
     const floor = cam.project(.{ .x = state.x, .y = 0, .z = 0 }) orelse return;
+    debug_begin(@intFromBool(state.debug_draw));
     world_begin(state.bank, floor.x, floor.y);
     rect(-1000, -1000, 2800, 2600, 0xa7e6ed);
     drawTerrain(state.camera_x, cam.horizon() - 272);
@@ -180,6 +212,7 @@ export fn render() void {
         drawNearLowObstacles(cam);
         drawRider(cam);
     }
+    debug_end();
     drawDebug(cam);
     world_end();
     rect(0, game.play_bottom, game.width, game.height - game.play_bottom, 0x0564ac);

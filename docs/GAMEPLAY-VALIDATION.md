@@ -39,3 +39,5 @@ The blue boulder is atlas `ice_mound` (id 14, game kind `.ice`), not the stump o
 ### Obstacle-only tricks
 
 Space is now gated to the closest aligned blue boulder or ramp within 200 ms of center/lip contact, independent of speed. The window is a provisional tuning choice, not a recovered original constant. Empty snow, early presses and lateral misses no longer produce tricks. Ramps still launch without Space but award no trick points; stump late recovery remains unscored. Test-only explicit trick inputs remain for animation replays. The lab uses the actual new rule. No changes to tree dimensions, assets, camera or collision radii.
+
+F3 green overlay (also in F2): dashed boxes show drawn sprite rectangles, solid lines show actual projected ground collision geometry, with ramp surface/low obstacle height guides. The player uses a point at z=0, not a rectangular body collider; its small square is a marker only. Timing lab enables the overlay by default. No change to collision dimensions or artwork.
