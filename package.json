@@ -15,6 +15,9 @@
     "test": "npm run test:js && npm run test:zig && npm run test:wasm",
     "test:wasm": "npm run build && node tests/wasm-smoke.mjs && node tests/gameplay-regression.mjs && node tests/timing-regression.mjs",
     "test:gameplay": "npm run build && node tests/gameplay-regression.mjs",
-    "test:browser": "npm run build && node tests/browser-validation.mjs"
+    "test:browser": "npm run build && node tests/browser-validation.mjs",
+    "build:native": "node scripts/native.mjs --build-only",
+    "dev:native": "node scripts/native.mjs",
+    "test:native": "node scripts/native.mjs --smoke"
   }
 }

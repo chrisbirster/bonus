@@ -11,9 +11,10 @@ pub fn lift(rider_x: f32, ramp_x: f32, lip_z: f32) f32 {
     if (@abs(rider_x - ramp_x) >= half_width or lip_z < 0 or lip_z > length) return 0;
     return height * (1 - lip_z / length);
 }
-extern "env" fn path_begin(x: f32, y: f32) void;
-extern "env" fn path_point(x: f32, y: f32) void;
-extern "env" fn path_fill(rgb: u32) void;
+const draw_api = @import("api.zig");
+const path_begin = draw_api.path_begin;
+const path_point = draw_api.path_point;
+const path_fill = draw_api.path_fill;
 
 fn face(cam: camera.Camera, points: []const camera.Vec3, color: u32) void {
     var view: [4]camera.Vec3 = undefined;

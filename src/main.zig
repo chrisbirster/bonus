@@ -6,20 +6,21 @@ const collision = @import("collision.zig");
 const animation = @import("player/animation.zig");
 const telemetry = @import("debug/telemetry.zig");
 
-// The browser provides these primitives. Zig controls all drawing decisions.
-extern "env" fn debug_begin(enabled: u32) void;
-extern "env" fn debug_end() void;
-extern "env" fn debug_line(ax: f32, ay: f32, bx: f32, by: f32) void;
-extern "env" fn rect(x: f32, y: f32, w: f32, h: f32, rgb: u32) void;
-extern "env" fn world_begin(bank: f32, pivot_x: f32, pivot_y: f32) void;
-extern "env" fn world_end() void;
-extern "env" fn path_begin(x: f32, y: f32) void;
-extern "env" fn path_point(x: f32, y: f32) void;
-extern "env" fn path_fill(rgb: u32) void;
-extern "env" fn sprite(id: u32, x: f32, y: f32, w: f32, h: f32) void;
-extern "env" fn hud(score: u32, level_number: u32, target: u32, crashed: u32, paused: u32, banner: u32) void;
-extern "env" fn trick_text(spins: u32, flips: u32, grabs: u32, jumps: u32, multiplier: u32, points: u32) void;
-extern "env" fn rider_sprite(id: u32, x: f32, y: f32, w: f32, h: f32, lean: f32) void;
+// Shared drawing interface: native Raylib or freestanding browser imports.
+const draw = @import("render/api.zig");
+const debug_begin = draw.debug_begin;
+const debug_end = draw.debug_end;
+const debug_line = draw.debug_line;
+const rect = draw.rect;
+const world_begin = draw.world_begin;
+const world_end = draw.world_end;
+const path_begin = draw.path_begin;
+const path_point = draw.path_point;
+const path_fill = draw.path_fill;
+const sprite = draw.sprite;
+const hud = draw.hud;
+const trick_text = draw.trick_text;
+const rider_sprite = draw.rider_sprite;
 
 var state: game.Game = .{};
 
@@ -86,7 +87,7 @@ fn drawRider(cam: camera.Camera) void {
     }
 }
 
-export fn init() void {
+pub export fn init() void {
     state = .{};
 }
 
@@ -104,7 +105,7 @@ export fn set_tuning(id: u32, value: f32) f32 {
 export fn reset_tuning() void {
     state.applySettings(.{});
 }
-export fn update(dt: f32, keys: u32) void {
+pub export fn update(dt: f32, keys: u32) void {
     state.update(dt, keys);
 }
 
@@ -114,7 +115,7 @@ export fn take_events() u32 {
     return events;
 }
 
-export fn toggle_debug() u32 {
+pub export fn toggle_debug() u32 {
     state.debug_draw = !state.debug_draw;
     return @intFromBool(state.debug_draw);
 }
@@ -127,8 +128,8 @@ export fn validation_timing_setup(kind: u32, offset: f32, speed: f32, duration: 
 }
 export fn validation_read(id: u32) f32 { return telemetry.read(&state, id); }
 export fn get_steer() f32 { return state.steer; }
-export fn get_score() u32 { return state.score; }
-export fn is_finished() u32 { return @intFromBool(state.crashed); }
+pub export fn get_score() u32 { return state.score; }
+pub export fn is_finished() u32 { return @intFromBool(state.crashed); }
 
 fn debugEdge(cam: camera.Camera, a: camera.Vec3, b: camera.Vec3) void {
     const p = cam.project(a) orelse return;
@@ -179,7 +180,7 @@ fn drawDebug(cam: camera.Camera) void {
     debug_line(p.x-4,p.y+4,p.x-4,p.y-4);
 }
 
-export fn render() void {
+pub export fn render() void {
     const cam = camera.Camera.following(state.camera_x);
     const floor = cam.project(.{ .x = state.x, .y = 0, .z = 0 }) orelse return;
     debug_begin(@intFromBool(state.debug_draw));

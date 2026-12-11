@@ -5,3 +5,5 @@ web/game.wasm
 web/game.wasm.o
 node_modules/
 .DS_Store
+
+zig-out/

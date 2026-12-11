@@ -38,6 +38,20 @@ jobs:
       - name: Browser validation smoke
         if: matrix.zig == '0.16.0'
         run: node tests/browser-validation.mjs
+      - name: Install Raylib desktop build dependencies
+        if: matrix.zig == '0.16.0'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev libx11-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libasound2-dev xvfb xauth cmake pkg-config
+          git clone --depth 1 --branch 5.5 https://github.com/raysan5/raylib.git "$RUNNER_TEMP/raylib"
+          cmake -S "$RUNNER_TEMP/raylib" -B "$RUNNER_TEMP/raylib/build" -DBUILD_EXAMPLES=OFF -DBUILD_SHARED_LIBS=ON -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/raylib-install"
+          cmake --build "$RUNNER_TEMP/raylib/build" --parallel 2
+          cmake --install "$RUNNER_TEMP/raylib/build"
+          echo "PKG_CONFIG_PATH=$RUNNER_TEMP/raylib-install/lib/pkgconfig" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$RUNNER_TEMP/raylib-install/lib" >> "$GITHUB_ENV"
+      - name: Native Raylib smoke
+        if: matrix.zig == '0.16.0'
+        run: xvfb-run -a npm run test:native
       - uses: actions/upload-artifact@v4
         if: always() && matrix.zig == '0.16.0'
         with:

@@ -1,6 +1,6 @@
 # Bonus
 
-A small nostalgic snowboarding game written in Zig, compiled to freestanding WebAssembly, and rendered with HTML Canvas 2D. Inspired by [zozlib.js](https://github.com/tsoding/zozlib.js), not a dependency or a port of its code.
+A small nostalgic snowboarding game written in Zig with a native Raylib rendering backend and a freestanding WebAssembly target that imports a small drawing subset implemented by HTML Canvas 2D. Inspired by [zozlib.js](https://github.com/tsoding/zozlib.js), not a dependency or a port of its code.
 
 ## Run locally
 
@@ -10,7 +10,7 @@ Install Zig **0.16.0** (the current local target; 0.14.1 is the original target)
 npm run dev
 ```
 
-Open http://localhost:6969. This builds the WASM module and starts the local development server. Re-run `npm run build` after editing Zig source. Refresh your browser to see changes. No Bun, bundler, Raylib, Emscripten, npm dependencies, or backend service required.
+Open http://localhost:6969. This builds the WASM module and starts the local development server. Re-run `npm run build` after editing Zig source. Refresh your browser to see changes. The browser build requires no native Raylib installation, Emscripten, Bun, bundler, npm dependencies, or backend service. The native build links actual system Raylib.
 
 | Command | Purpose |
 | --- | --- |
@@ -93,3 +93,7 @@ For `npm run test:browser`, install Google Chrome or Chromium. The runner detect
 Open http://localhost:6969/timing.html after rebuilding. Sweep Space presses from 1200 ms before contact to 200 ms after, see the real WASM replay and lateral collision line, or practice at slow speed. Adjust obstacle offset, speed, duration and scale or load saved tuning. Blue ramp cells mean a manual jump rather than a ramp launch. `npm test` checks timing outcomes against actual WASM. The lab is isolated; no changes to hit radii or collision rules.
 
 Developer hitbox overlay: press F3 or enable Green hitbox outlines in F2. Dashed green outlines show sprite rectangles, solid green marks actual tree footprints and low-obstacle/ramp contact lines, and the small square marks the rider's ground collision point. The marker has no collision radius. Ramp surface and low-object height guides are visual aids; contact is evaluated by the engine, not overlapping artwork rectangles.
+
+## Native Raylib build (macOS / Linux)
+
+Install Raylib and pkg-config (macOS: `brew install raylib pkg-config`). From the repository root, run `npm run dev:native`. `npm run build:native` compiles without opening a window. `npm run test:native` renders six frames in a native Raylib window and exits. The shared Zig engine and drawing calls are selected at compile time by `src/render/api.zig`: native uses `raylib_backend.zig` and real Raylib C API calls; freestanding WASM uses `web_api.zig` imports implemented by `web/renderer.js`. The native target currently offers live gameplay, Space/steering, P/R and F3 outlines; browser-only menus, audio, tuning UI, local high scores and replay pages remain web host features. The native HUD uses Raylib text. No full Raylib API or Emscripten runtime is shipped to the browser. Existing gameplay and collision rules are unchanged.
