@@ -52,6 +52,7 @@ pub fn read(state: *const game.Game, id: u32) f32 {
         24 => state.contact.remaining_air,
         25 => @floatFromInt(@intFromBool(state.ramp_trick)),
         26 => if (state.objects[0].kind == .ramp) ramp.half_width else state.settings.boulder_scale / (2 * cam.config.lateral_units),
+        27 => @floatFromInt(@intFromBool(state.armed_index != null)),
         else => 0,
     };
 }

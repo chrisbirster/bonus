@@ -7,7 +7,7 @@ export function setupTiming(game,settings){
 }
 export function timingSample(game,tick,events=0){
   const read=id=>game.validation_read(id);
-  return {tick,time:tick/HZ,x:read(0),air:read(3),phase:read(8),pose:read(9),points:read(10),z:read(18),targetX:read(19),radius:read(20),contact:read(21),contactDistance:read(22),contactX:read(23),contactAir:read(24),rampFlight:!!read(25),visualRadius:read(26),crashed:!!game.is_finished(),events};
+  return {tick,time:tick/HZ,x:read(0),air:read(3),armed:!!read(27),elevation:read(5),liftPixels:read(6),phase:read(8),pose:read(9),points:read(10),z:read(18),targetX:read(19),radius:read(20),contact:read(21),contactDistance:read(22),contactX:read(23),contactAir:read(24),rampFlight:!!read(25),visualRadius:read(26),crashed:!!game.is_finished(),events};
 }
 export function jumpBits(direction){return 8|4096|(direction<<10)|direction;}
 export function pressTick(lead){return Math.max(1,Math.round((CONTACT-lead/1000)*HZ)+1);}
@@ -105,7 +105,7 @@ async function start(){
     const scheduled=practice?manualPress:run.press;
     const active=scheduled&&s.tick>=scheduled.tick;
     const pressState=active?(s.tick===scheduled.tick?"PRESS NOW at "+scheduled.time.toFixed(3)+" s":"pressed at "+scheduled.time.toFixed(3)+" s"):"not pressed yet";
-    $("live").textContent="Space: "+pressState+" · "+phases[s.phase]+" · pose "+s.pose+" · "+s.points+" points";
+    $("live").textContent="Space: "+pressState+(s.armed?" · ARMED (waiting for contact)":"")+" · "+phases[s.phase]+" · pose "+s.pose+" · "+s.points+" points";
     $("live").dataset.pressed=String(!!active);
     $("geometry").textContent="Obstacle z "+s.z.toFixed(2)+" · rider x "+s.x.toFixed(3)+" · hit half-width "+s.radius.toFixed(3)+" · visual half-width "+s.visualRadius.toFixed(3);
   }

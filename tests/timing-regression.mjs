@@ -12,6 +12,10 @@ for(const direction of [0,1,2]){
   assert.equal(r.final.points,direction===0?1500:1000);
   assert.equal(r.final.crashed,false);
   assert.ok(r.contact.contactAir>0);
+  assert.ok(r.takeoff.time>=1.5-1/120 && r.takeoff.time<=1.5+1/120);
+  assert.ok(r.samples.some(s=>s.armed&&s.air===0));
+  assert.ok(r.samples.filter(s=>s.time<1.5-1/120).every(s=>s.air===0 && s.elevation===0));
+  assert.ok(r.samples.some(s=>s.time>1.5 && s.elevation>0.3));
 }
 assert.equal(runTiming(game,base,null).contact.contact,2);
 assert.equal(runTiming(game,base,-100).final.crashed,true);

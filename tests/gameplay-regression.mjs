@@ -26,7 +26,7 @@ assert.ok(reports["carve-left"].final.x<0);
 assert.ok(reports["carve-right"].final.x>0);
 assert.ok(reports.reverse.final.x<reports["carve-right"].final.x);
 assert.ok(Math.abs(reports["carve-left"].maxBankDegrees-reports["carve-right"].maxBankDegrees)<.001);
-assert.ok(reports["rock-spin"].takeoff<.5);
+assert.ok(Math.abs(reports["rock-spin"].takeoff-.5)<=1/HZ+1e-6);
 assert.equal(reports["rock-spin"].trickPoints,1000);
 assert.equal(reports.ramp.trickPoints,0);
 assert.equal(reports['empty-space'].takeoff,null);

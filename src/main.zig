@@ -71,12 +71,13 @@ fn drawRider(cam: camera.Camera) void {
     const standing_height = board.y - head.y;
     if (pose.center_pivot) {
         // The original flip silhouettes turn around a low, nearly stable
-        // screen-space body center. Calibrate each pose against the sampled
-        // recording instead of translating the whole body with jump height.
+        // screen-space body center. Keep calibrated pose offsets,
+        // but lift the whole body with the launch trajectory.
         const offsets = [_]f32{ 125, 147, 141, 114 };
         const pose_height = animation.source_heights[pose.id] * 1.17;
         const pose_width = animation.source_widths[pose.id] * 1.17;
-        const dy = -offsets[pose.id - 8] + pose_height * 0.5;
+        const flight_lift = @min(32, @max(0, floor.y - board.y) * 0.25);
+        const dy = -offsets[pose.id - 8] + pose_height * 0.5 - flight_lift;
         // Undo world bank on the anchor so the body center is stable.
         // rider_sprite already counter-rotates the image.
         rider_sprite(pose.id, floor.x + dy * @sin(state.bank), floor.y + dy * @cos(state.bank), pose_width, pose_height, pose.lean);

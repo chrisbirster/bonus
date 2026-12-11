@@ -114,6 +114,8 @@ pub const Contact = struct {
 pub const trick_launch_window: f32 = 0.20;
 pub const Game = struct {
     contact: Contact = .{},
+    armed_index: ?usize = null,
+    armed_keys: u32 = 0,
     settings: config.Settings = .{},
     progress: level.Progress = .{},
     debug_draw: bool = false,
@@ -174,16 +176,18 @@ pub const Game = struct {
             self.jump_buffer_keys = 0;
             // Space only launches a trick if the rider is aligned with a
             // nearby blue boulder or ramp. Choose the nearest eligible object.
-            var nearest: ?Object = null;
-            for (self.activeObjects()) |o| {
+            var nearest: ?usize = null;
+            for (self.activeObjects(), 0..) |o, i| {
                 if (!o.enabled or (o.kind != .ice and o.kind != .ramp)) continue;
                 if (o.z <= 0 or o.z > self.settings.downhill_speed * trick_launch_window) continue;
                 if (@abs(o.x - self.x) >= hitRadius(o.kind)) continue;
-                if (nearest == null or o.z < nearest.?.z) nearest = o;
+                if (nearest == null or o.z < self.objects[nearest.?].z) nearest = i;
             }
-            if (nearest) |o| {
-                self.beginFlight(intent, o.kind == .ramp, true);
-                started = true;
+            if (nearest) |i| {
+                // Capture the trick at the Space edge; leave the rider on the
+                // slope until this exact object's center/lip reaches contact.
+                self.armed_index = i;
+                self.armed_keys = intent;
             } else if (self.pending_low_hit > 0) {
                 // Keep the existing stump recovery, without a scored trick.
                 self.beginFlight(intent, false, false);
@@ -223,7 +227,7 @@ pub const Game = struct {
         }
         const speed: f32 = self.settings.downhill_speed;
         self.distance += speed * dt;
-        for (self.objects[0..self.settings.rows() * 2]) |*object| {
+        for (self.objects[0..self.settings.rows() * 2], 0..) |*object, i| {
             const previous = object.z;
             object.z -= speed * dt;
             if (!object.enabled) continue;
@@ -240,24 +244,40 @@ pub const Game = struct {
                 const contact_x = previous_x + (self.x - previous_x) * fraction;
                 const remaining = @max(0, air_before - contact_time);
                 const overlaps = @abs(object.x - contact_x) < hitRadius(object.kind);
+                const armed = self.armed_index == i;
+                const intent = self.armed_keys;
+                if (armed) {
+                    self.armed_index = null;
+                    self.armed_keys = 0;
+                }
+                const airborne = remaining > 0 or self.air > 0;
+                const launches = armed and overlaps and !airborne and (object.kind == .ice or object.kind == .ramp);
                 if (object.kind == .ice or object.kind == .ramp) {
                     self.contact = .{
-                        .status = if (!overlaps) 5 else if (object.kind == .ice) (if (remaining > 0) @as(u32, 1) else 2) else if (remaining > 0 or self.air > 0) 4 else 3,
+                        .status = if (!overlaps) 5 else if (object.kind == .ice) (if (airborne or launches) @as(u32, 1) else 2) else if (airborne) 4 else 3,
                         .distance = self.distance - speed * dt + previous,
                         .delta_x = contact_x - object.x,
                         .remaining_air = remaining,
                     };
                 }
                 if (!overlaps) continue;
+                if (launches) {
+                    self.beginFlight(intent, object.kind == .ramp, true);
+                    self.contact.remaining_air = self.air;
+                    self.advanceLaunch(dt - contact_time);
+                    continue;
+                }
                 if (object.kind == .ramp) {
-                    if (remaining > 0 or self.air > 0) continue;
-                    self.beginFlight(keys, true, keys & jump != 0 or tricks.requested(keys) != null);
+                    if (airborne) continue;
+                    self.beginFlight(keys, true, tricks.requested(keys) != null);
+                    self.contact.remaining_air = self.air;
+                    self.advanceLaunch(dt - contact_time);
                 } else if (collision.isLow(object.kind)) {
                     // Boulders use the original arcade rule: a jump that is
                     // active at contact clears the rock. The rendered parabola
                     // must not create a second, invisible timing requirement.
                     // Grounded contact is still an immediate wipeout.
-                    if (object.kind == .ice and remaining > 0) continue;
+                    if (object.kind == .ice and airborne) continue;
                     if (object.kind == .stump) {
                         const h = collision.obstacleHeight(object.kind, self.settings.boulder_scale, self.settings.stump_scale);
                         if (collision.clearsLow(h, remaining, airtime_before, ramp_before, ramp.height)) continue;
@@ -325,7 +345,15 @@ pub const Game = struct {
         }
     }
 
+    fn advanceLaunch(self: *Game, remainder: f32) void {
+        const elapsed = std.math.clamp(remainder, 0, self.air);
+        self.sequence.advance(elapsed);
+        self.air -= elapsed;
+    }
+
     fn beginFlight(self: *Game, keys: u32, from_ramp: bool, perform_trick: bool) void {
+        self.armed_index = null;
+        self.armed_keys = 0;
         self.events |= 1;
         self.air = if (from_ramp) ramp_air else self.settings.jump_duration;
         self.airtime = self.air;
@@ -363,6 +391,8 @@ pub const Game = struct {
         self.bank = std.math.clamp(self.bank, -settings.bankRadians(), settings.bankRadians());
         self.constrainCamera();
         if (changed_density) {
+            self.armed_index = null;
+            self.armed_keys = 0;
             self.objects = initialObjectsFor(settings.rows());
             self.row_serials = initialSerials();
             if (self.progress.number > 1) {
@@ -606,7 +636,7 @@ test "tuning updates simulation and survives restart" {
     g.objects[0] = .{ .kind = .ice, .x = 0, .z = 0.1 };
     g.update(0.04, jump);
     try std.testing.expectApproxEqAbs(@as(f32, 1), g.distance, 0.001);
-    try std.testing.expectApproxEqAbs(@as(f32, 0.96), g.air, 0.001);
+    try std.testing.expectApproxEqAbs(@as(f32, 0.964), g.air, 0.001);
     g.update(0, restart);
     try std.testing.expectEqual(@as(usize, 40), g.activeObjects().len);
     try std.testing.expectEqual(@as(f32, 25), g.settings.downhill_speed);
@@ -647,6 +677,8 @@ test "jump buffer triggers on next grounded step only with nearby obstacle" {
     g.update(0.016, jump);
     try std.testing.expectEqual(@as(f32, 0), g.air);
     g.update(0.016, 0);
+    try std.testing.expect(g.air == 0 and g.armed_index != null);
+    for (0..3) |_| g.update(0.016, 0);
     try std.testing.expect(g.air > 0.6);
 }
 
@@ -788,6 +820,8 @@ test "Space on ramp approach starts ramp flight once and preserves chosen trick"
     for (&g.objects) |*o| o.x = 5;
     g.objects[0] = .{ .kind = .ramp, .x = 0, .z = ramp.length * 0.75 };
     g.update(1.0 / 120.0, jump);
+    try std.testing.expect(g.air == 0 and g.armed_index != null);
+    for (0..8) |_| g.update(1.0 / 120.0, 0);
     try std.testing.expect(g.ramp_trick and g.sequence.active == .flip);
     for (0..140) |_| g.update(1.0 / 120.0, 0);
     try std.testing.expectEqual(@as(u32, 1500), g.last_points);
@@ -816,4 +850,40 @@ test "too early Space is ignored even on a centered ramp" {
     try std.testing.expect(g.air == 0 and g.events & 1 == 0);
     for (0..180) |_| g.update(1.0 / 120.0, 0);
     try std.testing.expect(g.last_points == 0 and !g.crashed);
+}
+
+test "Space arms contact without airborne movement before boulder or ramp" {
+    const dt: f32 = 1.0 / 120.0;
+    for ([_]Kind{ .ice, .ramp }) |kind| {
+        var g: Game = .{};
+        for (&g.objects) |*o| o.enabled = false;
+        g.objects[0] = .{ .kind = kind, .x = 0, .z = 1.8 };
+        g.update(dt, jump);
+        try std.testing.expect(g.armed_index == 0 and g.air == 0);
+        try std.testing.expect(g.events & 1 == 0);
+        for (0..9) |_| {
+            g.update(dt, 0);
+            try std.testing.expect(g.air == 0);
+            if (kind == .ice) try std.testing.expectEqual(@as(f32, 0), g.riderElevation());
+        }
+        for (0..4) |_| g.update(dt, 0);
+        try std.testing.expect(g.air > 0 and g.events & 1 != 0);
+        try std.testing.expect(g.armed_index == null);
+        const initial_height = g.riderElevation();
+        for (0..12) |_| g.update(dt, 0);
+        try std.testing.expect(g.riderElevation() > initial_height);
+        for (0..120) |_| g.update(dt, 0);
+        try std.testing.expectEqual(@as(f32, 0), g.riderElevation());
+        try std.testing.expectEqual(@as(u32, 1500), g.last_points);
+    }
+}
+test "steering away after arming cancels trick at contact" {
+    var g: Game = .{};
+    for (&g.objects) |*o| o.enabled = false;
+    g.objects[0] = .{ .kind = .ice, .x = 0, .z = 3 };
+    g.update(1.0 / 120.0, jump);
+    try std.testing.expect(g.armed_index != null);
+    g.x = 1;
+    for (0..30) |_| g.update(1.0 / 120.0, 0);
+    try std.testing.expect(g.armed_index == null and g.air == 0 and !g.crashed and g.last_points == 0);
 }
