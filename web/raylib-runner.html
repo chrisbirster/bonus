@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Generic Zig Raylib launcher</title><h1>Generic Raylib WASM launcher</h1><p>Runs Bonus through only the generic Raylib lifecycle exports. Arrow keys and Space, P, R, F3.</p><p><a href="/raylib-demo.html">Independent demo</a> · <a href="/">Full Bonus shell</a></p><canvas id="game" style="max-width:100%;image-rendering:pixelated"></canvas><p id="status">Loading</p><script type="module">
+import {runRaylib} from "./raylib.js";
+try {
+  await runRaylib(document.getElementById("game"),{
+    wasmUrl:"./game.wasm",
+    textures:[{path:"web/assets/spritesheet.png",url:"./assets/spritesheet.png"}]
+  });
+  document.getElementById("status").textContent="Running";
+}catch(error){document.getElementById("status").textContent=String(error);throw error;}
+</script></html>

@@ -8,6 +8,7 @@ const files = new Map([
   ["/host.js", ["host.js", "text/javascript; charset=utf-8"]],
   ["/renderer.js", ["renderer.js", "text/javascript; charset=utf-8"]],
   ["/raylib.js", ["raylib.js", "text/javascript; charset=utf-8"]],
+  ["/raylib-runner.html", ["raylib-runner.html", "text/html; charset=utf-8"]],
   ["/raylib-demo.html", ["raylib-demo.html", "text/html; charset=utf-8"]],
   ["/raylib-demo.wasm", ["raylib-demo.wasm", "application/wasm"]],
   ["/replay.js", ["replay.js", "text/javascript; charset=utf-8"]],

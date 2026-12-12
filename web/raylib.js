@@ -56,6 +56,7 @@ export function createRaylib(canvas,{onTextureDraw=()=>{},onBegin=()=>{}}={}){
   async function instantiate(bytes){const {instance}=await WebAssembly.instantiate(bytes,{env});return attach(instance);}
   function registerTexture(path,image){assets.set(path,image);for(const t of textures.values())if(t.path===path)t.image=image;}
   function start(game){
+    if(raf)throw Error("Raylib runtime already running");
     if(typeof game.InitGame!=="function"||typeof game.GameFrame!=="function")throw Error("Expected InitGame and GameFrame exports");
     if(game.InitGame()===0)throw Error("InitGame failed");
     let previous=null;
@@ -69,6 +70,22 @@ export function createRaylib(canvas,{onTextureDraw=()=>{},onBegin=()=>{}}={}){
     target.addEventListener("keydown",down);target.addEventListener("keyup",up);target.addEventListener("blur",blur);
     return ()=>{target.removeEventListener("keydown",down);target.removeEventListener("keyup",up);target.removeEventListener("blur",blur);blur();};
   }
-  function stop(){closed=true;if(raf)cancelAnimationFrame(raf);exports?.CloseGame?.();}
+  function stop(){if(raf)cancelAnimationFrame(raf);raf=0;closed=true;exports?.CloseGame?.();keys.clear();pressed.clear();}
   return {ctx,env,attach,instantiate,registerTexture,start,stop,bindInput,setKey};
+}
+
+// A complete launcher for any Zig game following the same Raylib subset.
+// Texture preloading is generic and deliberately outside synchronous WASM.
+export async function runRaylib(canvas,{wasmUrl="./game.wasm",textures=[],inputTarget=window}={}){
+  const runtime=createRaylib(canvas);
+  await Promise.all(textures.map(async ({path,url})=>{
+    const image=new Image();image.src=url;await image.decode();
+    runtime.registerTexture(path,image);
+  }));
+  const response=await fetch(wasmUrl);
+  if(!response.ok)throw Error("Unable to load WASM: "+response.status);
+  const game=await runtime.instantiate(await response.arrayBuffer());
+  const unbind=runtime.bindInput(inputTarget);
+  try{runtime.start(game);}catch(error){unbind();throw error;}
+  return {game,stop(){runtime.stop();unbind();}};
 }

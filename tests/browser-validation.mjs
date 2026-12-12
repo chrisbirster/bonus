@@ -44,6 +44,17 @@ try {
     throw Error("Browser condition timeout: "+expression);
   }
   await cdp("Runtime.enable");await cdp("Page.enable");
+  // The generic launcher is tested without the Bonus host or custom imports.
+  await cdp("Page.navigate",{url:url+"/raylib-demo.html"});
+  await until('document.querySelector("#status")?.textContent==="Running"');
+  await until('document.querySelector("#game").getContext("2d").getImageData(70,110,1,1).data[1]===228');
+  await cdp("Input.dispatchKeyEvent",{type:"keyDown",key:"ArrowRight",code:"ArrowRight",windowsVirtualKeyCode:39});
+  await until('document.querySelector("#game").getContext("2d").getImageData(120,110,1,1).data[1]===228');
+  await cdp("Input.dispatchKeyEvent",{type:"keyUp",key:"ArrowRight",code:"ArrowRight",windowsVirtualKeyCode:39});
+  await cdp("Page.navigate",{url:url+"/raylib-runner.html"});
+  await until('document.querySelector("#status")?.textContent==="Running"');
+  await until('document.querySelector("#game").getContext("2d").getImageData(0,0,1,1).data[2]===160');
+  assert.equal(await evaluate('document.querySelector("#game").width'),800);
   await cdp("Page.navigate",{url:url+"/validation.html"});
   await until('document.documentElement.dataset.validationReady==="true"');
   assert.equal(await evaluate('document.querySelector("#scenario").options.length'),19);

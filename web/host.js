@@ -13,6 +13,7 @@ const assetInput = document.getElementById("asset");
 let best = 0;
 let screen = "title";
 function drawMenu() {
+  ctx.textBaseline="alphabetic";
   ctx.fillStyle="#102944df"; ctx.fillRect(0,58,800,516);
   ctx.textAlign="center"; ctx.fillStyle="#fff";
   ctx.font="bold 52px Arial"; ctx.fillText("XTREME SNOWBOARDING",400,185,760);
@@ -29,14 +30,18 @@ async function start() {
   const responseAtlas = await fetch("./assets/atlas.json");
   if (!responseAtlas.ok) throw new Error("Atlas could not be loaded");
   const atlas = await responseAtlas.json();
+  let resolveAtlas;
+  const readyAtlas=new Promise(resolve=>{resolveAtlas=resolve;});
   function useAtlas(png) {
     renderer.useAtlas(atlas, png);
     status.textContent = "Sprites loaded";
+    resolveAtlas();
   }
   try {
     useAtlas(await loadImage("./assets/" + atlas.meta.image, atlas.meta.size));
   } catch {
-    status.textContent = "Placeholder graphics — choose spritesheet.png";
+    status.textContent = "Spritesheet missing — choose spritesheet.png";
+
   }
   assetInput.addEventListener("change", async () => {
     const file = assetInput.files?.[0];
@@ -53,6 +58,7 @@ async function start() {
     } catch (error) { status.textContent = String(error); }
     finally { URL.revokeObjectURL(url); assetInput.blur(); }
   });
+  await readyAtlas;
   const response = await fetch("./game.wasm");
   if (!response.ok) throw new Error("game.wasm missing; build Zig first");
   const { instance } = await WebAssembly.instantiate(await response.arrayBuffer(),
