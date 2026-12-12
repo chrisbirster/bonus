@@ -34,6 +34,9 @@ jobs:
           tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP/zig" --strip-components=1
           echo "$RUNNER_TEMP/zig" >> "$GITHUB_PATH"
       - run: zig version
+      - name: Build standalone Raylib package
+        working-directory: libs/raylib-web
+        run: zig build
       - run: npm test
       - name: Browser validation smoke
         if: matrix.zig == '0.16.0'
@@ -49,9 +52,12 @@ jobs:
           cmake --install "$RUNNER_TEMP/raylib/build"
           echo "PKG_CONFIG_PATH=$RUNNER_TEMP/raylib-install/lib/pkgconfig" >> "$GITHUB_ENV"
           echo "LD_LIBRARY_PATH=$RUNNER_TEMP/raylib-install/lib" >> "$GITHUB_ENV"
+      - name: Build both targets
+        if: matrix.zig == '0.16.0'
+        run: zig build all
       - name: Native Raylib smoke
         if: matrix.zig == '0.16.0'
-        run: xvfb-run -a npm run test:native
+        run: xvfb-run -a zig build test-native
       - uses: actions/upload-artifact@v4
         if: always() && matrix.zig == '0.16.0'
         with:

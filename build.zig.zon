@@ -1,0 +1,10 @@
+.{
+    .fingerprint = 0x9f987f7aa0c27682,
+    .name = .bonus,
+    .version = "0.1.0",
+    .minimum_zig_version = "0.14.1",
+    .dependencies = .{
+        .raylib_web = .{ .path = "libs/raylib-web" },
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "src", "libs", "assets", "web", "scripts", "tests", "package.json", "README.md" },
+}

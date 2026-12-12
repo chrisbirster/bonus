@@ -1,0 +1,7 @@
+.{
+    .fingerprint = 0x10c88016691bbcd4,
+    .name = .raylib_web,
+    .version = "0.1.0",
+    .minimum_zig_version = "0.14.1",
+    .paths = .{ "build.zig", "build.zig.zon", "src", "runtime", "examples", "README.md" },
+}

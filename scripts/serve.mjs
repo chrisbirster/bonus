@@ -1,7 +1,8 @@
+import { pathToFileURL } from "node:url";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 
-const root = new URL("../web/", import.meta.url);
+const root = process.argv[2] ? pathToFileURL(process.argv[2] + "/") : new URL("../zig-out/web/", import.meta.url);
 const files = new Map([
   ["/", ["index.html", "text/html; charset=utf-8"]],
   ["/index.html", ["index.html", "text/html; charset=utf-8"]],
@@ -24,8 +25,8 @@ const files = new Map([
   ["/audio.js", ["audio.js", "text/javascript; charset=utf-8"]],
   ["/scores.js", ["scores.js", "text/javascript; charset=utf-8"]],
   ["/game.wasm", ["game.wasm", "application/wasm"]],
-  ["/assets/carve.wav", ["assets/carve.wav", "audio/wav"]],
-  ["/assets/air.wav", ["assets/air.wav", "audio/wav"]],
+  ["/assets/audio/carve.wav", ["assets/audio/carve.wav", "audio/wav"]],
+  ["/assets/audio/air.wav", ["assets/audio/air.wav", "audio/wav"]],
   ["/assets/atlas.json", ["assets/atlas.json", "application/json"]],
   ["/assets/animations.json", ["assets/animations.json", "application/json"]],
   ["/assets/spritesheet.png", ["assets/spritesheet.png", "image/png"]],

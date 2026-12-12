@@ -4,29 +4,42 @@ A small nostalgic snowboarding game written in Zig with a shared Raylib API and 
 
 ## Run locally
 
-Install Zig **0.16.0** (the current local target; 0.14.1 is the original target) and Node.js 22+ with npm. From the repository root:
+Use Zig **0.16.0** or **0.14.1**. For the browser, install Node.js 22+ and run the following from the repository root.
 
 ```sh
-npm run dev
+zig build serve
 ```
 
-Open http://localhost:6969. This builds the WASM module and starts the local development server. Re-run `npm run build` after editing Zig source. Refresh your browser to see changes. The browser build requires no native Raylib installation, Emscripten, Bun, bundler, npm dependencies, or backend service. The native build links actual system Raylib.
+Open [localhost:6969](http://localhost:6969). The existing `npm run dev` command runs the same build. The browser needs no desktop Raylib installation or npm dependencies. After editing Zig, JS, HTML or assets, run `zig build web` in another terminal and refresh. The complete static site is in `zig-out/web/`.
 
-| Command | Purpose |
-| --- | --- |
-| `npm run dev` | Build WASM and serve locally |
-| `npm run build` | Compile Zig to `web/game.wasm` |
-| `npm start` | Serve an existing build |
-| `npm test` | Run JavaScript, native Zig and WASM smoke tests |
-| `npm run test:wasm` | Build and exercise the real WASM binary in Node |
-| `npm run test:js` | Run JavaScript checks only |
-| `npm run test:zig` | Run native Zig tests only |
+For desktop on macOS, install the system libraries with `brew install raylib pkg-config`. On Linux, install Raylib development headers, the library and pkg-config. Verify discovery with `pkg-config --modversion raylib`, then run `zig build run`.
+
+| Zig command | npm shortcut | Result |
+| --- | --- | --- |
+| `zig build` | `npm run build:native` | Desktop executable and assets in `zig-out/bin/` |
+| `zig build run` | `npm run dev:native` | Launch the desktop game |
+| `zig build web` | `npm run build` | Browser game, runtime, assets, demo and validation tools |
+| `zig build serve` | `npm run dev` | Build and start the local server |
+| `zig build demo` | `npm run build:demo` | Independent square demo and runtime |
+| `zig build all` | `npm run build:all` | Both desktop and web builds |
+| `zig build test` | `npm run test:zig` | Gameplay tests without a window or system Raylib |
+| `zig build test-native` | `npm run test:native` | Six-frame desktop smoke test with a display |
+
+Run `npm test` for JavaScript, Zig, served files, WASM and replay checks. Run `npm run test:browser` for real Chromium coverage. Use `npm start` to serve an existing default web build. The server honors `PORT`. Use `zig build --help` to see all build steps.
+
+## Where to start reading
+
+1. [build.zig](build.zig) defines the build steps. [build.zig.zon](build.zig.zon) declares the local [Raylib package](libs/raylib-web/README.md).
+2. [src/main.zig](src/main.zig) starts the desktop application, runs the window loop and handles cleanup.
+3. [src/root.zig](src/root.zig) is the shared Bonus module and WebAssembly entry point. Both platforms use its initialization, update and drawing logic. [src/game.zig](src/game.zig) owns simulation state.
+4. [libs/raylib-web/src/root.zig](libs/raylib-web/src/root.zig) selects the C header or WASM adapter for `@import("raylib")`. The browser uses [raylib.js](libs/raylib-web/runtime/raylib.js) to implement the supported calls.
+5. [web/host.js](web/host.js) adds browser menus, audio, saved settings and fixed-step input. The generic launcher drives `GameFrame` with `requestAnimationFrame`. The full Bonus shell calls `update` and `render` separately to preserve input timing.
 
 ## Assets
 
 See the [legacy recording comparison and controls](docs/BONUS-RECORDING.md) for source times, seven updated aerial frames and two extracted sounds.
 
-The canonical assets are `web/assets/spritesheet.png` and `web/assets/atlas.json`. The sheet contains 19 non-text graphics, including scenery re-extracted from the second recording. No additional versioned asset files are needed. HUD labels are generated via Canvas text. The repository is public; verify rights to redistribute footage-derived graphics.
+The canonical assets are `assets/spritesheet.png` and `assets/atlas.json`. The sheet contains 19 non-text graphics, including scenery re-extracted from the second recording. No additional versioned asset files are needed. HUD labels are generated via Canvas text. The repository is public; verify rights to redistribute footage-derived graphics.
 
 ## Controls
 
@@ -50,13 +63,12 @@ A 360 earns 1,000 points, a Huge 720 earns 2,500, a backflip 1,500, a tail grab 
 
 ## Layout
 
-- `src/main.zig`: exported WASM init/update/render and imported drawing functions.
 - `src/config.zig`: bounded live tuning settings and stable WASM IDs.
 - `web/tuning.js`: developer panel and JSON/local storage.
 - `src/camera.zig`: height-aware perspective projection and near-plane clipping.
 - `src/render/ramp.zig`: ramp dimensions, incline lift and projected faces.
 - `src/course.zig`: bounded deterministic variation for recycled segments.
-- `web/clock.js`, `web/audio.js`, `web/scores.js`: fixed clock, synthesized effects and best score persistence.
+- `web/clock.js`, `web/audio.js`, `web/scores.js`: fixed clock, sampled effects and best score persistence.
 - `src/collision.zig`: obstacle height, jump clearance and contact rules.
 - `src/level.zig`: automatic score progression and unlimited level 10.
 - `src/scoring.zig`: observed base rewards, provisional streaks and fractional survival scoring.
@@ -66,8 +78,8 @@ A 360 earns 1,000 points, a Huge 720 earns 2,500, a backflip 1,500, a tail grab 
 - `src/game.zig`: deterministic gameplay, projection, steering, obstacles, ramp and jump state.
 - `web/host.js`: browser input, requestAnimationFrame, Canvas drawing, asset loading.
 - `web/index.html`: HTML shell.
-- `web/assets/atlas.json`: 19 non-text frame IDs and rectangles.
-- `web/assets/animations.json`: source-derived pose order; timing estimates.
+- `assets/atlas.json`: 19 non-text frame IDs and rectangles.
+- `assets/animations.json`: source-derived pose order; timing estimates.
 - `scripts/serve.mjs`: dependency-free local HTTP server with WASM MIME support.
 - `package.json`: npm build, start, dev and test commands.
 - `tests/atlas.test.mjs`: atlas dimensions, overlap and animation references.
@@ -96,13 +108,9 @@ Open http://localhost:6969/timing.html after rebuilding. Sweep Space presses fro
 
 Developer hitbox overlay: press F3 or enable Green hitbox outlines in F2. Dashed green outlines show sprite rectangles, solid green marks actual tree footprints and low-obstacle/ramp contact lines, and the small square marks the rider's ground collision point. The marker has no collision radius. Ramp surface and low-object height guides are visual aids; contact is evaluated by the engine, not overlapping artwork rectangles.
 
-## Native Raylib build (macOS / Linux)
+## Raylib launchers
 
-Install Raylib and pkg-config (macOS: `brew install raylib pkg-config`). From the repository root, run `npm run dev:native`. `npm run build:native` compiles without opening a window. `npm run test:native` renders six frames in a native Raylib window and exits. The shared Zig engine and drawing calls are selected at compile time by `src/render/api.zig`: native uses `raylib_backend.zig` and real Raylib C API calls; freestanding WASM uses `web_api.zig` imports implemented by `web/renderer.js`. The native target currently offers live gameplay, Space/steering, P/R and F3 outlines; browser-only menus, audio, tuning UI, local high scores and replay pages remain web host features. The native HUD uses Raylib text. No full Raylib API or Emscripten runtime is shipped to the browser.
-
-## Zozlib-style Zig Raylib API
-
-Game code imports `src/raylib.zig` and uses normal Raylib function signatures. The desktop target binds system Raylib; the web target uses `src/raylib_web.zig` to translate struct arguments into an explicit pointer ABI in linear memory. `web/raylib.js` provides the matching Raylib-named WASM imports, texture handles, keyboard state and frame lifecycle. It is independent of Bonus. `InitGame`, `GameFrame`, and `CloseGame` are the generic lifecycle exports. `src/raylib_demo.zig` is an independent example, built by npm run build:demo and served at /raylib-demo.html. The runtime is a subset, not full ABI compatibility with arbitrary C/Raylib builds: assets must be preloaded and registered by path; only point filtering and white RGB texture tint with alpha are supported. The Bonus HTML shell still owns menu, audio, saved tuning and the fixed-step live input adapter (for exact edge capture); replay tools use deterministic update/render exports. Native and web now share the Zig presentation helpers and HUD; the web adapter only observes rider textures for validation. No gameplay constants or canonical assets changed.
+The native target supports gameplay, trick chords, pause, restart and debug outlines. Menus, audio, tuning, high score storage and validation tools live in the browser shell. The [package guide](libs/raylib-web/README.md) documents the standalone example, supported API and texture limitations.
 
 Try the generic runtime directly at http://localhost:6969/raylib-runner.html (Bonus via InitGame/GameFrame/CloseGame, no Bonus host) or http://localhost:6969/raylib-demo.html (independent square demo). For another game, import `runRaylib` from `web/raylib.js` and call it with a canvas, WASM URL, and optional preloaded texture path/URL pairs. The launcher owns instantiation, frame scheduling, and keyboard state; the game owns its exported lifecycle. Browser CI exercises the independent demo's real keyboard movement and the generic Bonus launcher as well as the full developer shell. The missing-spritesheet case now waits for a valid asset instead of drawing placeholder art.
 

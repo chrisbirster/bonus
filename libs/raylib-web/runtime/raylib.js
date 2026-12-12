@@ -1,4 +1,4 @@
-// Raylib subset for the Zig pointer ABI in src/raylib_web.zig.
+// Raylib subset for the Zig pointer ABI in src/wasm.zig.
 // This module is game-independent. No snowboard state, sprite IDs or HUD rules.
 export function createRaylib(canvas,{onTextureDraw=()=>{},onBegin=()=>{}}={}){
   const ctx=canvas.getContext("2d");

@@ -17,7 +17,7 @@ export function createRenderer(canvas,getBest=()=>0,captureRider=false){
   return {...runtime,
     useAtlas(atlas,png){
       riderSources=new Set(Object.values(atlas.frames).filter(f=>f.id<=11).map(({frame:f})=>[f.x,f.y,f.w,f.h].join(",")));
-      runtime.registerTexture("web/assets/"+atlas.meta.image,png);
+      runtime.registerTexture("assets/"+atlas.meta.image,png);
     },
     riderColorBox() {
       if(!layerCtx)return null;

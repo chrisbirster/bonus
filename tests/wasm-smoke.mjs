@@ -1,8 +1,8 @@
 import {readFile} from "node:fs/promises";
 import assert from "node:assert/strict";
-const bytes=await readFile(new URL("../web/game.wasm",import.meta.url));
+const bytes=await readFile(new URL("../zig-out/web/game.wasm",import.meta.url));
 const module=await WebAssembly.compile(bytes);
-const atlas=Object.values(JSON.parse(await readFile(new URL("../web/assets/atlas.json",import.meta.url),"utf8")).frames);
+const atlas=Object.values(JSON.parse(await readFile(new URL("../assets/atlas.json",import.meta.url),"utf8")).frames);
 let game,calls=0,lines=0,draws=[],texts=[];
 const view=()=>new DataView(game.memory.buffer);
 const floats=(p,n)=>Array.from({length:n},(_,i)=>view().getFloat32(p+i*4,true));
