@@ -46,7 +46,7 @@ pub const Controller = struct {
         return .riding;
     }
     pub fn pose(self: Controller, air: f32, sequence: tricks.Sequence, steer: f32, crashed: bool, crash_time: f32) Pose {
-        const ride: u32 = if (steer < -0.22) 2 else if (steer > 0.92) 3 else if (steer > 0.22) 0 else 1;
+        const ride: u32 = if (steer < -0.22) 2 else if (steer > 0.92) 3 else 0;
         return switch (self.phase(air, sequence, crashed)) {
             .riding => groundPose(ride, steer * 0.06),
             .takeoff, .airborne, .landing => .{ .id = 4, .scale = 139.0 / 262.0 * 1.20 },

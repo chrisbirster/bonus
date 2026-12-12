@@ -136,26 +136,31 @@ fn number(buf:[]u8,value:u32) []const u8 {
     }
     return buf[0..n];
 }
-pub fn hud(score:u32,level:u32,target:u32,crashed:u32,paused:u32,banner:u32) void {
+pub fn prompt() void {
+    label("Click here or press SPACE",400,374,33,color(0xe5211a),true);
+}
+pub fn hud(score:u32,level:u32,target:u32,paused:bool,banner:bool) void {
     best=@max(best,score);
     var buf:[128]u8=undefined;
     var digits:[20]u8=undefined;
     rect(0,0,800,58,0x1552a0);
-    label(std.fmt.bufPrintZ(&buf,"Score: {s}",.{number(&digits,score)}) catch unreachable,8,14,23,white,false);
-    const best_text=std.fmt.bufPrintZ(&buf,"Best: {s}",.{number(&digits,best)}) catch unreachable;
-    label(best_text,792-rl.MeasureText(best_text.ptr,23),14,23,white,false);
-    if(banner!=0)label(std.fmt.bufPrintZ(&buf,"Level {d}",.{level}) catch unreachable,400,215,30,color(0xe5211a),true);
-    label(std.fmt.bufPrintZ(&buf,"Level {d}",.{level}) catch unreachable,10,572,22,white,false);
-    label(if(target==0)"NO LIMIT" else std.fmt.bufPrintZ(&buf,"Exit at {s}",.{number(&digits,target)}) catch unreachable,400,572,22,color(0x7dd8ff),true);
-    if(crashed!=0 or paused!=0){
+    label(std.fmt.bufPrintZ(&buf,"Score: {s}",.{number(&digits,score)}) catch unreachable,6,17,23,white,false);
+    if(banner)label(std.fmt.bufPrintZ(&buf,"Level {d}",.{level}) catch unreachable,400,222,32,color(0xe5211a),true);
+    label(std.fmt.bufPrintZ(&buf,"Level {d}",.{level}) catch unreachable,6,576,20,white,false);
+    label(if(target==0)"Exit at NO LIMIT" else std.fmt.bufPrintZ(&buf,"Exit at {s}",.{number(&digits,target)}) catch unreachable,205,576,19,color(0x7dd8ff),false);
+    label(std.fmt.bufPrintZ(&buf,"Your Hi-score: {s}",.{number(&digits,best)}) catch unreachable,440,576,19,color(0x7dd8ff),false);
+    if(paused){
         rl.DrawRectangle(0,58,800,516,.{.r=32,.g=39,.b=44,.a=170});
-        label(if(crashed!=0)"Wipeout!" else "Paused",400,263,32,white,true);
-        label(if(crashed!=0)"R: restart" else "P: resume",400,310,20,white,true);
+        label("Paused",400,263,32,white,true);
+        label("P: resume",400,310,20,white,true);
     }
 }
-pub fn trick_text(spins:u32,flips:u32,grabs:u32,jumps:u32,multiplier:u32,points:u32) void {
+pub fn trick_text(result:@import("../tricks.zig").Result,multiplier:u32,points:u32,score:u32,show:bool) void {
+    const name=result.name();
+    label(name,794-rl.MeasureText(name.ptr,22),17,22,white,false);
+    if (!show) return;
+    const praise=[_]([]const u8){"Nice","Huge","Great","Sweet","Wicked","Awesome"};
+    const category:[]const u8=if(result.jumps>0)"jump" else if(result.huge>0)"air" else if(result.spins>0)"spin" else if(result.flips>0)"flip" else "grab";
     var buf:[128]u8=undefined;
-    var digits:[20]u8=undefined;
-    const name:[]const u8=if(jumps>0)"Sweet jump" else if(spins>0 and flips>0)"Combo" else if(spins>0)(if(multiplier>=3)"Huge spin" else "Great spin") else if(flips>0)(if(multiplier>=4)"Awesome flip" else "Nice flip") else if(grabs>0)"Sweet grab" else "Trick";
-    label(std.fmt.bufPrintZ(&buf,"{s} {d}x: {s}",.{name,multiplier,number(&digits,points)}) catch unreachable,400,111,26,color(0xe5211a),true);
+    label(std.fmt.bufPrintZ(&buf,"{s} {s} {d}x: {d}",.{praise[(score/100)%praise.len],category,multiplier,points}) catch unreachable,400,127,32,color(0xe5211a),true);
 }

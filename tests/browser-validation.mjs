@@ -36,7 +36,7 @@ try {
   }
   async function evaluate(expression){
     const r=await cdp("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});
-    if(r.exceptionDetails)throw Error(r.exceptionDetails.text);
+    if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
     return r.result.value;
   }
   async function until(expression){
@@ -65,15 +65,18 @@ try {
   assert.equal(await evaluate('document.querySelector("#game").width'),800);
   // Drive the genuine generic runner via its Raylib keyboard API, not the
   // specialized Bonus host or replay input bitmask.
-  for(const [setup,arrow,points] of [[2,null,1500],[2,"ArrowLeft",1000],[2,"ArrowRight",1000],[3,null,1500],[3,"ArrowRight",1000]]){
+  for(const [setup,arrow,points,modifier] of [[2,null,1500],[2,"ArrowLeft",1000],[2,"ArrowRight",1000],[3,null,1500],[3,"ArrowRight",1000],[2,null,300,"ArrowDown"],[3,"ArrowRight",500,"ArrowDown"],[2,"ArrowLeft",2500,"ArrowUp"],[3,null,3000,"ArrowUp"]]){
     await evaluate(`(()=>{
       const g=window.__genericGame;g.validation_setup(${setup});
       for(let i=0;i<24;i++)g.update(1/120,0);
       const key=(type,code)=>window.dispatchEvent(new KeyboardEvent(type,{code,bubbles:true,cancelable:true}));
+      const modifier=${JSON.stringify(modifier)};
+      if(modifier)key("keydown",modifier);
       const arrow=${JSON.stringify(arrow)};
       if(arrow)key("keydown",arrow);
       key("keydown","Space");key("keyup","Space");
       if(arrow)key("keyup",arrow);
+      if(modifier)key("keyup",modifier);
       return true;
     })()`);
     await until('window.__genericGame.validation_read(27)===1');
@@ -86,7 +89,7 @@ try {
   assert.equal(await evaluate('window.__genericGame.validation_read(10)'),0);
   await cdp("Page.removeScriptToEvaluateOnNewDocument",{identifier:genericProbe.identifier});
   await cdp("Page.navigate",{url:url+"/validation.html"});
-  await until('document.documentElement.dataset.validationReady==="true"');
+  await until('document.documentElement?.dataset.validationReady==="true"');
   assert.equal(await evaluate('document.querySelector("#scenario").options.length'),19);
   assert.equal(await evaluate('JSON.parse(document.querySelector("#metrics").textContent).metrics.trickPoints'),1000);
   assert.ok(await evaluate('JSON.parse(document.querySelector("#metrics").textContent).measured.meanAbsoluteSizeDelta.every(Number.isFinite)'));
@@ -154,7 +157,7 @@ try {
   await evaluate('document.querySelector("#reset-tuning").click()');
   assert.equal(await evaluate('JSON.parse(document.querySelector("#metrics").textContent).measured.camera.withinProvisionalTolerance'),true);
   await cdp("Page.navigate",{url:url+"/timing.html"});
-  await until('document.documentElement.dataset.timingReady==="true"');
+  await until('document.documentElement?.dataset.timingReady==="true"');
   assert.equal(await evaluate('document.querySelector("#sweep").children.length'),57);
   assert.equal(await evaluate('document.querySelector("#result").dataset.classification'),"success");
   await evaluate('document.querySelector("#at-press").click()');
@@ -184,17 +187,20 @@ try {
   await until('document.querySelector("#status")?.textContent==="Sprites loaded" && document.querySelector("#tuning-fields")?.children.length===10');
   await evaluate('document.querySelector("#play-game").click()');
   await until('Boolean(window.__bonusGame)');
-  for(const [setup,arrow,points,direction] of [[2,null,1500,0],[2,"ArrowLeft",1000,1],[2,"ArrowRight",1000,2],[3,"ArrowRight",1000,2]]) {
+  for(const [setup,arrow,points,direction,modifier] of [[2,null,1500,0],[2,"ArrowLeft",1000,1],[2,"ArrowRight",1000,2],[3,"ArrowRight",1000,2],[2,null,300,0,"ArrowDown"],[3,"ArrowRight",500,2,"ArrowDown"],[2,"ArrowLeft",2500,1,"ArrowUp"],[3,null,3000,0,"ArrowUp"]]) {
     await evaluate(`(()=>{
       window.__bonusGame.validation_setup(${setup});
       for(let i=0;i<48;i++)window.__bonusGame.update(1/120,0);
       window.__bonusJumpEdges.length=0;
       const canvas=document.querySelector("#game");canvas.focus();
       const key=(type,code)=>canvas.dispatchEvent(new KeyboardEvent(type,{code,bubbles:true,cancelable:true}));
+      const modifier=${JSON.stringify(modifier)};
+      if(modifier)key("keydown",modifier);
       const arrow=${JSON.stringify(arrow)};
       if(arrow)key("keydown",arrow);
       key("keydown","Space");key("keyup","Space");
       if(arrow)key("keyup",arrow);
+      if(modifier)key("keyup",modifier);
       return true;
     })()`);
     await until('window.__bonusJumpEdges.length===1');
@@ -206,7 +212,7 @@ try {
     assert.equal(await evaluate('window.__bonusGame.is_finished()'),0);
   }
   assert.deepEqual(errors,[]);
-  console.log("Browser validation passed: real Canvas, scenario switching, frame step, scrub, and live Space-only keyboard tricks");
+  console.log("Browser validation passed: real Canvas, scenario switching, frame step, scrub, and all six live keyboard tricks");
 } finally {
   ws?.close();browser?.kill();server.kill();
   if(browser&&browser.exitCode===null)await Promise.race([new Promise(r=>browser.once("exit",r)),sleep(2000)]);

@@ -5,9 +5,9 @@
       "w": 1024,
       "h": 898
     },
-    "sha256": "7a6d4f7a6d30c401f7d6d253c7647b6f74d45cf2e1ffee5e7f2d602b2f5d752b",
+    "sha256": "340d2c89b98e4f741022e994343e0bf7cbc27920fce22b1e107423598d0bea01",
     "coordinates": "top-left pixel origin",
-    "source": "original master rider/effects; new footage scenery; no text"
+    "source": "Original atlas with seven rider frames extracted from bonus.mkv"
   },
   "frames": {
     "ride_right": {
@@ -78,7 +78,7 @@
         "x": 0.5,
         "y": 1
       },
-      "source": "prior master"
+      "source": "bonus.mkv at 20.62s"
     },
     "grab_front": {
       "id": 5,
@@ -92,7 +92,7 @@
         "x": 0.5,
         "y": 1
       },
-      "source": "prior master"
+      "source": "bonus.mkv at 18.74s"
     },
     "grab_side_left": {
       "id": 6,
@@ -106,7 +106,7 @@
         "x": 0.5,
         "y": 1
       },
-      "source": "prior master"
+      "source": "bonus.mkv at 83.7s"
     },
     "grab_side_right": {
       "id": 7,
@@ -120,7 +120,7 @@
         "x": 0.5,
         "y": 1
       },
-      "source": "prior master"
+      "source": "bonus.mkv at 90.1s"
     },
     "flip_overhead": {
       "id": 8,
@@ -134,7 +134,7 @@
         "x": 0.5,
         "y": 1
       },
-      "source": "prior master"
+      "source": "bonus.mkv at 16.52s"
     },
     "flip_inverted": {
       "id": 9,
@@ -148,7 +148,7 @@
         "x": 0.5,
         "y": 1
       },
-      "source": "prior master"
+      "source": "bonus.mkv at 16.78s"
     },
     "flip_diagonal": {
       "id": 10,
@@ -176,7 +176,7 @@
         "x": 0.5,
         "y": 1
       },
-      "source": "prior master"
+      "source": "bonus.mkv at 21.36s"
     },
     "tree_large": {
       "id": 12,

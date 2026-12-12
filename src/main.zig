@@ -1,3 +1,4 @@
+const std = @import("std");
 const game = @import("game.zig");
 const rl = @import("raylib.zig");
 const presentation = @import("render/raylib_backend.zig");
@@ -116,7 +117,10 @@ pub export fn GameFrame() void {
             if(rl.IsKeyPressed(rl.KEY_LEFT) or rl.IsKeyPressed(rl.KEY_A))direction|=1;
             if(rl.IsKeyPressed(rl.KEY_RIGHT) or rl.IsKeyPressed(rl.KEY_D))direction|=2;
         }
-        pending_edges=(pending_edges & ~@as(u32, 3<<10))|8|tricks.direction_captured|(direction<<10);
+        pending_edges=(pending_edges & (game.restart | game.pause)) | game.jump | tricks.direction_captured | (direction<<10);
+        if (rl.IsKeyDown(rl.KEY_UP) or rl.IsKeyPressed(rl.KEY_UP)) pending_edges |= tricks.up;
+        if (rl.IsKeyDown(rl.KEY_DOWN) or rl.IsKeyPressed(rl.KEY_DOWN)) pending_edges |= tricks.down;
+        if (state.crashed) pending_edges |= game.restart;
     }
     if(rl.IsKeyPressed(rl.KEY_R))pending_edges|=4;
     if(rl.IsKeyPressed(rl.KEY_P))pending_edges|=16;
@@ -218,7 +222,16 @@ fn drawDebug(cam: camera.Camera) void {
     debug_line(p.x-4,p.y+4,p.x-4,p.y-4);
 }
 
+pub export fn preview(dt: f32) void {
+    state.coast(std.math.clamp(dt, 0, 0.05));
+    paint(true);
+}
+
 pub export fn render() void {
+    paint(false);
+}
+
+fn paint(title: bool) void {
     rl.BeginDrawing();
     defer rl.EndDrawing();
     rl.ClearBackground(.{.r=245,.g=245,.b=245,.a=255});
@@ -232,7 +245,7 @@ pub export fn render() void {
     // Selection ordering avoids allocations: draw the farthest remaining object.
     var drawn: [game.max_objects]bool = @splat(false);
     const objects = state.activeObjects();
-    var rider_drawn = false;
+    var rider_drawn = title or state.crashed;
     for (0..objects.len) |_| {
         var best: ?usize = null;
         for (objects, 0..) |o, i| {
@@ -242,7 +255,7 @@ pub export fn render() void {
         const i = best orelse break;
         drawn[i] = true;
         const o = objects[i];
-        if (o.z < 0 and state.air > 0 and (o.kind == .ice or o.kind == .stump)) continue;
+        if (!title and !state.crashed and o.z < 0 and state.air > 0 and (o.kind == .ice or o.kind == .stump)) continue;
         if (o.z < 0 and !rider_drawn) {
             drawNearLowObstacles(cam);
             drawRider(cam);
@@ -255,18 +268,26 @@ pub export fn render() void {
         drawRider(cam);
     }
     debug_end();
-    drawDebug(cam);
+    if (!title and !state.crashed) drawDebug(cam);
+    if (!title and state.crashed and state.crash_time < 0.4) {
+        rider_sprite(9, floor.x, floor.y + 265 * state.crash_time / 0.4, 295, 265, 0);
+    }
     world_end();
     rect(0, game.play_bottom, game.width, game.height - game.play_bottom, 0x0564ac);
-    hud(state.score, state.progress.number, state.progress.target(), @intFromBool(state.crashed), @intFromBool(state.paused), @intFromBool(state.progress.banner_time > 0));
+    if (title) {
+        rect(0,0,800,58,0x1552a0);
+        presentation.prompt();
+        return;
+    }
+    hud(state.score, state.progress.number, state.progress.target(), state.paused, state.progress.banner_time > 0 and !state.crashed);
+    if (state.crashed and state.crash_time >= 1.8) presentation.prompt();
     if (state.debug_draw and !state.crashed and !state.paused) {
         const green: rl.Color = .{.r=0,.g=130,.b=35,.a=255};
         const hint: [*:0]const u8 = if (state.air > 0) "AIRBORNE" else if (state.armed_index != null) "ARMED - awaiting contact" else if (state.launchCandidate() != null) "SPACE WINDOW OPEN" else "WAIT - approach boulder or ramp";
         rl.DrawText(hint, 8, 64, 18, green);
     }
-    if (state.message_time > 0 and !state.crashed and !state.paused) {
-        const result = state.last_result;
-        trick_text(result.spins, result.flips, result.grabs, result.jumps, state.last_multiplier, state.last_points);
+    if (state.message_time > 0 or (state.crashed and state.last_points > 0 and state.crash_time < 1.8)) {
+        trick_text(state.last_result, state.last_multiplier, state.last_points, state.score, !state.crashed and !state.paused);
     }
 }
 

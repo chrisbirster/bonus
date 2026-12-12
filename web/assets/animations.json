@@ -28,15 +28,15 @@
   },
   "flip": {
     "frames": [
+      "flip_diagonal",
       "flip_overhead",
       "flip_inverted",
-      "flip_board_base",
-      "flip_diagonal"
+      "flip_board_base"
     ],
     "durationMs": 600,
     "loop": false
   },
-  "notes": "Reference pose holds and timing approximate from December 9 recording; diagonal frame approximates tail grab. Runtime truth in Zig.",
+  "notes": "Pose selection from bonus.mkv. Phase durations are estimates. Runtime truth in Zig.",
   "grab720": {
     "frames": [
       "grab_back",
@@ -58,7 +58,7 @@
   },
   "grab": {
     "frames": [
-      "grab_back"
+      "flip_diagonal"
     ],
     "durationMs": 320,
     "loop": false
@@ -91,6 +91,13 @@
       "ride_center"
     ],
     "durationMs": 350,
+    "loop": false
+  },
+  "edgeGrab": {
+    "frames": [
+      "grab_back"
+    ],
+    "durationMs": 320,
     "loop": false
   }
 }

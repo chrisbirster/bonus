@@ -39,7 +39,7 @@ for(const [id,points] of [["rock-flip",1500],["rock-spin-right",1000],["ramp-fli
 }
 assert.deepEqual(reports["rock-spin-right"].poseOrder,[4,6,5,7,4]);
 assert.equal(reports.spin.trickPoints,1000);
-assert.equal(reports["720"].trickPoints,2000);
+assert.equal(reports["720"].trickPoints,2500);
 assert.equal(reports.flip.trickPoints,1500);
 assert.equal(reports.combo.trickPoints,3000);
 assert.deepEqual(reports.spin.poseOrder,[4,7,5,6,4]);

@@ -26,7 +26,7 @@ const env=Object.fromEntries(WebAssembly.Module.imports(module).map(i=>{
 game=(await WebAssembly.instantiate(module,{env})).exports;
 assert.equal(game.InitGame(),1);game.render();assert.ok(calls>0);
 assert.ok(texts.includes("Score: 0")&&texts.includes("Level 1")&&texts.includes("Exit at 30,000"));
-const grounded=draws.find(a=>a[0]===1);assert.ok(grounded);
+const grounded=draws.find(a=>a[0]===0);assert.ok(grounded);
 assert.ok(grounded[2]>565&&grounded[2]<574);
 assert.equal(game.toggle_debug(),1);game.render();assert.ok(lines>4);
 assert.equal(game.toggle_debug(),0);lines=0;game.render();assert.equal(lines,0);
@@ -83,6 +83,28 @@ assert.equal(spin[96].id,1,"scored landing should recover to arms-raised pose");
 const combo = replay(512,198);
 for(const id of [8,9,11,10])assert.ok(combo.some(s=>s.id===id),"missing combination pose "+id);
 assert.equal(game.validation_read(10),3000);
+for(const [bits,label,points,pose] of [[32768,"Tail Grab",300,10],[32769,"Edge Grab",500,4],[16385,"Huge 720",2500,5],[16384,"Double Backflip to Tail Grab",3000,9]]) {
+  texts=[];
+  const flight=replay(bits,180);
+  assert.ok(flight.some(s=>s.id===pose));
+  assert.ok(texts.includes(label));
+  assert.equal(game.validation_read(10),points);
+}
+game.init();texts=[];draws=[];game.preview(.04);
+assert.ok(texts.includes("Click here or press SPACE"));
+assert.ok(!draws.some(a=>a[0]<=11));
+assert.equal(game.get_score(),0);
+game.validation_setup(2);
+for(let i=0;i<65;i++)game.update(1/120,0);
+assert.equal(game.is_finished(),1);
+const frozen=game.get_score();
+const depth=game.validation_read(18);
+for(let i=0;i<240;i++)game.update(1/120,0);
+texts=[];draws=[];game.render();
+assert.equal(game.get_score(),frozen);
+assert.notEqual(game.validation_read(18),depth);
+assert.ok(texts.includes("Click here or press SPACE"));
+assert.ok(!draws.some(a=>a[0]<=11));
 // Verify real DrawTexturePro commands keep the rider on its projected anchor.
 game.update(0,4);
 for(let i=0;i<48;i++)game.update(1/120,2);
