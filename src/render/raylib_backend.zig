@@ -1,12 +1,13 @@
 const std = @import("std");
 const atlas = @import("atlas.zig");
-pub const rl = @cImport({ @cInclude("raylib.h"); });
+pub const rl = @import("../raylib.zig");
 
-var texture: rl.Texture2D = undefined;
+var texture: rl.Texture2D = .{.id=0,.width=1024,.height=898,.mipmaps=1,.format=7};
 var bank: f32 = 0;
 var pivot: rl.Vector2 = .{ .x = 0, .y = 0 };
 var debug_enabled = false;
 var best: u32 = 0;
+pub fn setBest(value:u32) void { best=value; }
 const Bounds = struct { anchor: rl.Vector2, origin: rl.Vector2, w: f32, h: f32, angle: f32 };
 var bounds: [64]Bounds = undefined;
 var bounds_len: usize = 0;
@@ -125,16 +126,27 @@ pub fn debug_end() void {
 fn label(text: [:0]const u8,x:c_int,y:c_int,size:c_int,tint:rl.Color,center:bool) void {
     rl.DrawText(text.ptr,if(center)x-@divTrunc(rl.MeasureText(text.ptr,size),2) else x,y,size,tint);
 }
+fn number(buf:[]u8,value:u32) []const u8 {
+    var raw:[16]u8=undefined;
+    const s=std.fmt.bufPrint(&raw,"{d}",.{value}) catch unreachable;
+    var n:usize=0;
+    for(s,0..) |c,i| {
+        if(i!=0 and (s.len-i)%3==0){buf[n]=',';n+=1;}
+        buf[n]=c;n+=1;
+    }
+    return buf[0..n];
+}
 pub fn hud(score:u32,level:u32,target:u32,crashed:u32,paused:u32,banner:u32) void {
     best=@max(best,score);
     var buf:[128]u8=undefined;
+    var digits:[20]u8=undefined;
     rect(0,0,800,58,0x1552a0);
-    label(std.fmt.bufPrintZ(&buf,"Score: {d}",.{score}) catch unreachable,8,15,23,white,false);
-    const best_text=std.fmt.bufPrintZ(&buf,"Best: {d}",.{best}) catch unreachable;
-    label(best_text,792-rl.MeasureText(best_text.ptr,23),15,23,white,false);
+    label(std.fmt.bufPrintZ(&buf,"Score: {s}",.{number(&digits,score)}) catch unreachable,8,14,23,white,false);
+    const best_text=std.fmt.bufPrintZ(&buf,"Best: {s}",.{number(&digits,best)}) catch unreachable;
+    label(best_text,792-rl.MeasureText(best_text.ptr,23),14,23,white,false);
     if(banner!=0)label(std.fmt.bufPrintZ(&buf,"Level {d}",.{level}) catch unreachable,400,215,30,color(0xe5211a),true);
-    label(std.fmt.bufPrintZ(&buf,"Level {d}",.{level}) catch unreachable,10,575,22,white,false);
-    label(if(target==0)"NO LIMIT" else std.fmt.bufPrintZ(&buf,"Exit at {d}",.{target}) catch unreachable,400,575,22,color(0x7dd8ff),true);
+    label(std.fmt.bufPrintZ(&buf,"Level {d}",.{level}) catch unreachable,10,572,22,white,false);
+    label(if(target==0)"NO LIMIT" else std.fmt.bufPrintZ(&buf,"Exit at {s}",.{number(&digits,target)}) catch unreachable,400,572,22,color(0x7dd8ff),true);
     if(crashed!=0 or paused!=0){
         rl.DrawRectangle(0,58,800,516,.{.r=32,.g=39,.b=44,.a=170});
         label(if(crashed!=0)"Wipeout!" else "Paused",400,263,32,white,true);
@@ -143,6 +155,7 @@ pub fn hud(score:u32,level:u32,target:u32,crashed:u32,paused:u32,banner:u32) voi
 }
 pub fn trick_text(spins:u32,flips:u32,grabs:u32,jumps:u32,multiplier:u32,points:u32) void {
     var buf:[128]u8=undefined;
-    const name:[]const u8=if(jumps>0)"Sweet jump" else if(spins>0 and flips>0)"Combo" else if(spins>0)"Great spin" else if(flips>0)"Nice flip" else if(grabs>0)"Sweet grab" else "Trick";
-    label(std.fmt.bufPrintZ(&buf,"{s} {d}x: {d}",.{name,multiplier,points}) catch unreachable,400,111,26,color(0xe5211a),true);
+    var digits:[20]u8=undefined;
+    const name:[]const u8=if(jumps>0)"Sweet jump" else if(spins>0 and flips>0)"Combo" else if(spins>0)(if(multiplier>=3)"Huge spin" else "Great spin") else if(flips>0)(if(multiplier>=4)"Awesome flip" else "Nice flip") else if(grabs>0)"Sweet grab" else "Trick";
+    label(std.fmt.bufPrintZ(&buf,"{s} {d}x: {s}",.{name,multiplier,number(&digits,points)}) catch unreachable,400,111,26,color(0xe5211a),true);
 }

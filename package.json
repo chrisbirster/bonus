@@ -7,17 +7,18 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "zig build-exe src/main.zig -target wasm32-freestanding -O ReleaseSmall -fno-entry -rdynamic -femit-bin=web/game.wasm",
+    "build": "zig build-exe src/main.zig -target wasm32-freestanding -O ReleaseSmall -fno-entry -rdynamic -femit-bin=web/game.wasm && npm run build:demo",
     "start": "node scripts/serve.mjs",
     "dev": "npm run build && npm start",
-    "test:js": "node --check web/host.js && node --check web/tuning.js && node --check web/clock.js && node --check web/audio.js && node --check web/scores.js && node --check scripts/serve.mjs && node --test tests/*.test.mjs && node --check web/renderer.js && node --check web/replay.js && node --check web/validation.js && node --check web/measurements.js && node --check web/timing.js",
+    "test:js": "node --check web/host.js && node --check web/tuning.js && node --check web/clock.js && node --check web/audio.js && node --check web/scores.js && node --check scripts/serve.mjs && node --test tests/*.test.mjs && node --check web/renderer.js && node --check web/replay.js && node --check web/validation.js && node --check web/measurements.js && node --check web/timing.js && node --check web/raylib.js",
     "test:zig": "zig test src/game.zig",
     "test": "npm run test:js && npm run test:zig && npm run test:wasm",
-    "test:wasm": "npm run build && node tests/wasm-smoke.mjs && node tests/gameplay-regression.mjs && node tests/timing-regression.mjs",
+    "test:wasm": "npm run build && node tests/wasm-smoke.mjs && node tests/gameplay-regression.mjs && node tests/timing-regression.mjs && node tests/raylib-abi.mjs",
     "test:gameplay": "npm run build && node tests/gameplay-regression.mjs",
     "test:browser": "npm run build && node tests/browser-validation.mjs",
     "build:native": "node scripts/native.mjs --build-only",
     "dev:native": "node scripts/native.mjs",
-    "test:native": "node scripts/native.mjs --smoke"
+    "test:native": "node scripts/native.mjs --smoke",
+    "build:demo": "zig build-exe src/raylib_demo.zig -target wasm32-freestanding -O ReleaseSmall -fno-entry -rdynamic -femit-bin=web/raylib-demo.wasm"
   }
 }

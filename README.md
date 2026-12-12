@@ -1,6 +1,6 @@
 # Bonus
 
-A small nostalgic snowboarding game written in Zig with a native Raylib rendering backend and a freestanding WebAssembly target that imports a small drawing subset implemented by HTML Canvas 2D. Inspired by [zozlib.js](https://github.com/tsoding/zozlib.js), not a dependency or a port of its code.
+A small nostalgic snowboarding game written in Zig with a shared Raylib API and a freestanding WebAssembly target that imports Raylib functions implemented by HTML Canvas 2D. Inspired by [zozlib.js](https://github.com/tsoding/zozlib.js), not a dependency or a port of its code.
 
 ## Run locally
 
@@ -97,3 +97,7 @@ Developer hitbox overlay: press F3 or enable Green hitbox outlines in F2. Dashed
 ## Native Raylib build (macOS / Linux)
 
 Install Raylib and pkg-config (macOS: `brew install raylib pkg-config`). From the repository root, run `npm run dev:native`. `npm run build:native` compiles without opening a window. `npm run test:native` renders six frames in a native Raylib window and exits. The shared Zig engine and drawing calls are selected at compile time by `src/render/api.zig`: native uses `raylib_backend.zig` and real Raylib C API calls; freestanding WASM uses `web_api.zig` imports implemented by `web/renderer.js`. The native target currently offers live gameplay, Space/steering, P/R and F3 outlines; browser-only menus, audio, tuning UI, local high scores and replay pages remain web host features. The native HUD uses Raylib text. No full Raylib API or Emscripten runtime is shipped to the browser. Existing gameplay and collision rules are unchanged.
+
+## Zozlib-style Zig Raylib API
+
+Game code imports `src/raylib.zig` and uses normal Raylib function signatures. The desktop target binds system Raylib; the web target uses `src/raylib_web.zig` to translate struct arguments into an explicit pointer ABI in linear memory. `web/raylib.js` provides the matching Raylib-named WASM imports, texture handles, keyboard state and frame lifecycle. It is independent of Bonus. `InitGame`, `GameFrame`, and `CloseGame` are the generic lifecycle exports. `src/raylib_demo.zig` is an independent example, built by npm run build:demo and served at /raylib-demo.html. The runtime is a subset, not full ABI compatibility with arbitrary C/Raylib builds: assets must be preloaded and registered by path; only point filtering and white RGB texture tint with alpha are supported. The Bonus HTML shell still owns menu, audio, saved tuning and the fixed-step live input adapter (for exact edge capture); replay tools use deterministic update/render exports. Native and web now share the Zig presentation helpers and HUD; the web adapter only observes rider textures for validation. No gameplay constants or canonical assets changed.

@@ -57,8 +57,8 @@ async function start() {
   if (!response.ok) throw new Error("game.wasm missing; build Zig first");
   const { instance } = await WebAssembly.instantiate(await response.arrayBuffer(),
     { env: renderer.env });
-  const game = instance.exports;
-  game.init();
+  const game = renderer.attach(instance);
+  if(game.InitGame()===0)throw Error("Raylib texture could not load; refresh after restoring the atlas");
   const audio = createAudio();
   let storage; try { storage=globalThis.localStorage; } catch {}
   best=loadBest(storage);
@@ -141,6 +141,7 @@ async function start() {
       audio.riding(Boolean(game.is_riding()),game.get_steer());
       best=saveBest(storage,best,game.get_score()>>>0);
     }
+    game.set_best(best);
     game.render();
     if(screen!=="playing") drawMenu();
     requestAnimationFrame(frame);

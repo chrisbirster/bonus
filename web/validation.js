@@ -9,7 +9,7 @@ async function start() {
   const renderer=createRenderer($("current"),()=>0,true);
   const atlas=await (await fetch("./assets/atlas.json")).json();
   renderer.useAtlas(atlas,await loadImage("./assets/"+atlas.meta.image,atlas.meta.size));
-  const game=(await WebAssembly.instantiate(await (await fetch("./game.wasm")).arrayBuffer(),{env:renderer.env})).instance.exports;
+  const game=await renderer.instantiate(await (await fetch("./game.wasm")).arrayBuffer());
   const replay=createReplay(game), video=$("original"), refCanvas=$("reference-view"), refCtx=refCanvas.getContext("2d");
   function drawReference() {
     if(video.readyState<2||!video.videoWidth)return;
@@ -28,7 +28,7 @@ async function start() {
   }
   let scenario, playing=false, last=null, fractional=0, url=null, report, tuning={};
   const tuneFields=controls.filter(c=>[3,5,6,8,9].includes(c.id));
-  game.init();const defaults=snapshot(game);
+  if(game.InitGame()===0)throw Error("InitGame failed");const defaults=snapshot(game);
   for(const c of tuneFields){
     const label=document.createElement("label"),input=document.createElement("input");
     label.textContent=c.label+" ";input.type="number";input.min=c.min;input.max=c.max;input.step=c.step;input.value=defaults[c.key];input.id="lab-"+c.key;

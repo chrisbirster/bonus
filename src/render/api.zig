@@ -1,6 +1,5 @@
-const builtin = @import("builtin");
-// Same Zig game and projection code, platform-specific drawing calls.
-const backend = if (builtin.target.cpu.arch == .wasm32) @import("web_api.zig") else @import("raylib_backend.zig");
+// Bonus presentation helpers, all implemented in Zig using Raylib.
+const backend = @import("raylib_backend.zig");
 pub const debug_begin = backend.debug_begin;
 pub const debug_end = backend.debug_end;
 pub const debug_line = backend.debug_line;

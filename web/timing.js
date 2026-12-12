@@ -44,8 +44,8 @@ async function start(){
   const atlas=await (await fetch("./assets/atlas.json")).json();
   renderer.useAtlas(atlas,await loadImage("./assets/"+atlas.meta.image,atlas.meta.size));
   const {instance}=await WebAssembly.instantiate(await (await fetch("./game.wasm")).arrayBuffer(),{env:renderer.env});
-  const game=instance.exports, map=$("plan").getContext("2d");
-  game.init();
+  const game=renderer.attach(instance), map=$("plan").getContext("2d");
+  if(game.InitGame()===0)throw Error("InitGame failed");
   let settings,run,rows,tick=0,playing=false,practice=false,last=null,frac=0,pressed=0,manualSamples=[],manualPress=null;
   const inputs=["kind","direction","offset","speed","duration","scale"];
   function config(){

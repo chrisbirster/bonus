@@ -1,4 +1,7 @@
 const game = @import("game.zig");
+const rl = @import("raylib.zig");
+const presentation = @import("render/raylib_backend.zig");
+const tricks = @import("tricks.zig");
 const config = @import("config.zig");
 const camera = @import("camera.zig");
 const ramp = @import("render/ramp.zig");
@@ -88,6 +91,31 @@ fn drawRider(cam: camera.Camera) void {
     }
 }
 
+var accumulator:f32=0;
+var pending_edges:u32=0;
+pub export fn InitGame() u32 {
+    rl.InitWindow(800,600,"Bonus - Zig + Raylib");
+    rl.SetTargetFPS(60);
+    if(!presentation.load())return 0;
+    accumulator=0;pending_edges=0;init();
+    return 1;
+}
+pub export fn CloseGame() void { presentation.unload();rl.CloseWindow(); }
+pub export fn set_best(value:u32) void { presentation.setBest(value); }
+// Standard Raylib frame entry point. Replay tools can still use update/render
+// to reproduce exact fixed-step input traces independently of wall time.
+pub export fn GameFrame() void {
+    var held:u32=0;
+    if(rl.IsKeyDown(rl.KEY_LEFT) or rl.IsKeyDown(rl.KEY_A))held|=1;
+    if(rl.IsKeyDown(rl.KEY_RIGHT) or rl.IsKeyDown(rl.KEY_D))held|=2;
+    if(rl.IsKeyPressed(rl.KEY_SPACE))pending_edges|=8|tricks.direction_captured|(held<<10);
+    if(rl.IsKeyPressed(rl.KEY_R))pending_edges|=4;
+    if(rl.IsKeyPressed(rl.KEY_P))pending_edges|=16;
+    if(rl.IsKeyPressed(rl.KEY_F3))_=toggle_debug();
+    accumulator+=@min(rl.GetFrameTime(),0.05);
+    while(accumulator>=1.0/120.0){update(1.0/120.0,held|pending_edges);pending_edges=0;accumulator-=1.0/120.0;}
+    render();
+}
 pub export fn init() void {
     state = .{};
 }
@@ -182,6 +210,9 @@ fn drawDebug(cam: camera.Camera) void {
 }
 
 pub export fn render() void {
+    rl.BeginDrawing();
+    defer rl.EndDrawing();
+    rl.ClearBackground(.{.r=245,.g=245,.b=245,.a=255});
     const cam = camera.Camera.following(state.camera_x);
     const floor = cam.project(.{ .x = state.x, .y = 0, .z = 0 }) orelse return;
     debug_begin(@intFromBool(state.debug_draw));
