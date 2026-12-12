@@ -1,9 +1,9 @@
 const std = @import("std");
-// Level 7 threshold is a provisional interpolation. Level 10 has no limit.
+// Level 7 shows 300,000 at 2:05 in bonus.mkv. Level 10 has no limit.
 pub const targets = [_]u32{ 30000, 70000, 120000, 170000, 220000, 260000, 300000, 350000, 430000, 0 };
 pub const Progress = struct {
     number: u32 = 1,
-    banner_time: f32 = 2,
+    banner_time: f32 = 5,
 
     pub fn target(self: Progress) u32 {
         return targets[@as(usize, @intCast(self.number - 1))];
@@ -12,7 +12,7 @@ pub const Progress = struct {
         self.banner_time = @max(0, self.banner_time - dt);
         const old = self.number;
         while (self.number < targets.len and score >= self.target()) self.number += 1;
-        if (self.number != old) self.banner_time = 2;
+        if (self.number != old) self.banner_time = 5;
         return self.number != old;
     }
 };

@@ -1,5 +1,6 @@
 const std = @import("std");
 
+pub const edge_key: u32 = 8192;
 pub const spin_key: u32 = 32;
 pub const flip_key: u32 = 64;
 pub const grab_key: u32 = 128;
@@ -7,9 +8,10 @@ pub const double_spin_key: u32 = 256;
 pub const combo_key: u32 = 512;
 pub const takeoff_time: f32 = 0.025;
 pub const settle_time: f32 = 0.025;
-pub const Trick = enum { spin, flip, grab, double_spin, double_flip_grab };
+pub const Trick = enum { spin, flip, grab, edge, double_spin, double_flip_grab };
 
 pub fn requested(keys: u32) ?Trick {
+    if (keys & edge_key != 0) return .edge;
     if (keys & combo_key != 0) return .double_flip_grab;
     if (keys & double_spin_key != 0) return .double_spin;
     if (keys & flip_key != 0) return .flip;
@@ -24,16 +26,21 @@ pub const direction_captured: u32 = 4096;
 pub fn direction(keys: u32) u32 {
     return if (keys & direction_captured != 0) (keys >> 10) & 3 else keys & 3;
 }
+pub const up: u32 = 1 << 14;
+pub const down: u32 = 1 << 15;
 pub fn contextual(keys: u32) Trick {
     const d = direction(keys);
-    return if (d == 1 or d == 2) .spin else .flip;
+    const lateral = d == 1 or d == 2;
+    if (keys & down != 0) return if (lateral) .edge else .grab;
+    if (keys & up != 0) return if (lateral) .double_spin else .double_flip_grab;
+    return if (lateral) .spin else .flip;
 }
 
 pub fn duration(kind: Trick) f32 {
     return switch (kind) {
         .spin => 0.60,
         .flip => 0.60,
-        .grab => 0.32,
+        .grab, .edge => 0.32,
         .double_spin => 1.20,
         .double_flip_grab => 1.15,
     };
@@ -43,12 +50,23 @@ pub const Result = struct {
     spins: u32 = 0,
     flips: u32 = 0,
     grabs: u32 = 0,
+    edges: u32 = 0,
+    huge: u32 = 0,
     jumps: u32 = 0,
     actions: u32 = 0,
     ramp: bool = false,
 
+    pub fn name(self: Result) [:0]const u8 {
+        if (self.jumps > 0) return "Double Backflip to Tail Grab";
+        if (self.huge > 0) return "Huge 720";
+        if (self.edges > 0) return "Edge Grab";
+        if (self.grabs > 0) return "Tail Grab";
+        if (self.flips > 0) return "Backflip";
+        return "360 Spin";
+    }
+
     pub fn points(self: Result) u32 {
-        return self.spins * 1000 + self.flips * 1500 + self.grabs * 300 + self.jumps * 3000;
+        return self.huge * 500 + self.edges * 500 + self.spins * 1000 + self.flips * 1500 + self.grabs * 300 + self.jumps * 3000;
     }
 };
 
@@ -100,7 +118,11 @@ pub const Sequence = struct {
             if (self.elapsed < duration(kind) - 0.000001) return;
             switch (kind) {
                 .spin => self.result.spins += 1,
-                .double_spin => self.result.spins += 2,
+                .double_spin => {
+                    self.result.spins += 2;
+                    self.result.huge += 1;
+                },
+                .edge => self.result.edges += 1,
                 .flip => self.result.flips += 1,
                 .grab => self.result.grabs += 1,
                 .double_flip_grab => self.result.jumps += 1,
@@ -120,7 +142,8 @@ pub const Sequence = struct {
         const kind = self.active orelse return null;
         const progress = std.math.clamp(self.elapsed / duration(kind), 0, 0.9999);
         return switch (kind) {
-            .grab => 4,
+            .grab => 10,
+            .edge => 4,
             .spin, .double_spin => blk: {
                 const cycles: f32 = if (kind == .double_spin) 2 else 1;
                 const phase = progress * cycles;
@@ -130,7 +153,7 @@ pub const Sequence = struct {
                 break :blk if (p < 0.24) @as(u32, 4) else if (p < 0.60) (if (self.reverse_spin) @as(u32, 6) else 7) else if (p < 0.67) 5 else if (p < 0.74) (if (self.reverse_spin) @as(u32, 7) else 6) else 4;
             },
             .flip => blk: {
-                const frames = [_]u32{ 8, 9, 11, 10 };
+                const frames = [_]u32{ 10, 8, 9, 11 };
                 const index: usize = @intFromFloat(progress * 4);
                 break :blk frames[index];
             },

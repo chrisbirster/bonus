@@ -158,7 +158,9 @@ pub const Game = struct {
         }
         if (keys & pause != 0 and !self.crashed) self.paused = !self.paused;
         if (self.crashed) {
-            self.crash_time = @min(0.4, self.crash_time + std.math.clamp(dt_raw, 0, 0.05));
+            const elapsed = std.math.clamp(dt_raw, 0, 0.05);
+            self.crash_time = @min(2.0, self.crash_time + elapsed);
+            self.coast(elapsed);
             return;
         }
         if (self.paused) return;
@@ -205,6 +207,7 @@ pub const Game = struct {
             }
         }
         self.bank += (self.steer * -self.settings.bankRadians() - self.bank) * (1 - @exp(-dt * 9));
+        self.streak.advance(dt);
         self.message_time = @max(0, self.message_time - dt);
         if (self.air > 0 and !started) {
             if (tricks.requested(keys)) |kind| self.requestTrick(kind);
@@ -309,6 +312,9 @@ pub const Game = struct {
             self.score +|= self.survival.advance(self.progress.number, dt);
             if (self.progress.advance(self.score, dt)) {
                 self.events |= 16;
+                // The next landing after a scoring level exit shows 2x
+                // (39–42s and 88–90s), even after a 6x award.
+                self.streak.count = @min(1, self.streak.count);
                 // Rebuild only the distant course at a transition; near
                 // obstacles remain where the player already saw them.
                 const spacing = course_length / @as(f32, @floatFromInt(self.settings.rows()));
@@ -323,6 +329,15 @@ pub const Game = struct {
             }
         }
         self.constrainCamera();
+        self.recycle();
+    }
+
+    pub fn coast(self: *Game, dt: f32) void {
+        for (self.objects[0..self.settings.rows() * 2]) |*o| o.z -= self.settings.downhill_speed * dt;
+        self.recycle();
+    }
+
+    fn recycle(self: *Game) void {
         // Recycle complete rows together, keeping spacing stable.
         for (0..self.settings.rows()) |i| {
             const index = i * 2;
@@ -696,12 +711,13 @@ test "jump buffer triggers on next grounded step only with nearby obstacle" {
     try std.testing.expect(g.air > 0.6);
 }
 
-test "boulder jumps and ramps share all five trick inputs and rewards" {
+test "boulder jumps and ramps share all six trick inputs and rewards" {
     const cases = [_]struct { key: u32, points: u32 }{
         .{ .key = tricks.spin_key, .points = 1000 },
         .{ .key = tricks.flip_key, .points = 1500 },
         .{ .key = tricks.grab_key, .points = 300 },
-        .{ .key = tricks.double_spin_key, .points = 2000 },
+        .{ .key = tricks.edge_key, .points = 500 },
+        .{ .key = tricks.double_spin_key, .points = 2500 },
         .{ .key = tricks.combo_key, .points = 3000 },
     };
     for (cases) |entry| {
