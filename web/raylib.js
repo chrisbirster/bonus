@@ -50,7 +50,7 @@ export function createRaylib(canvas,{onTextureDraw=()=>{},onBegin=()=>{}}={}){
     SetTextureFilter(p,filter){if(filter!==0)throw Error("Only point filtering implemented");},
     DrawTexturePro(t,s,d,o,a,c){const texture=textures.get(textureId(t));if(texture)textureDraw(texture,floats(s,4),floats(d,4),floats(o,2),a,rgba(c));}
   };
-  const keyCode=e=>({ArrowRight:262,ArrowLeft:263,ArrowUp:265,ArrowDown:264,Space:32,Escape:256,Enter:257,F3:292}[e.code]??(/^Key[A-Z]$/.test(e.code)?e.code.charCodeAt(3):0));
+  const keyCode=e=>({ArrowRight:262,ArrowLeft:263,ArrowUp:265,ArrowDown:264,Space:32,Escape:256,Enter:257,F3:292}[e.code]??(/^Key[A-Z]$/.test(e.code)?e.code.charCodeAt(3):({" ":32,Spacebar:32,Space:32,ArrowLeft:263,ArrowRight:262,ArrowUp:265,ArrowDown:264,Escape:256,Enter:257,F3:292}[e.key]??(/^[a-zA-Z]$/.test(e.key??"")?e.key.toUpperCase().charCodeAt(0):0))));
   function setKey(code,down){if(down){if(!keys.has(code))pressed.add(code);keys.add(code);}else keys.delete(code);}
   function attach(instance){exports=instance.exports;if(!exports.memory)throw Error("WASM must export memory");return exports;}
   async function instantiate(bytes){const {instance}=await WebAssembly.instantiate(bytes,{env});return attach(instance);}
@@ -64,7 +64,7 @@ export function createRaylib(canvas,{onTextureDraw=()=>{},onBegin=()=>{}}={}){
     raf=requestAnimationFrame(frame);
   }
   function bindInput(target=window){
-    const down=e=>{const k=keyCode(e);if(k){e.preventDefault();setKey(k,true);}};
+    const down=e=>{const k=keyCode(e);if(k){e.preventDefault();if(!e.repeat)setKey(k,true);}};
     const up=e=>setKey(keyCode(e),false);
     const blur=()=>{keys.clear();pressed.clear();};
     target.addEventListener("keydown",down);target.addEventListener("keyup",up);target.addEventListener("blur",blur);

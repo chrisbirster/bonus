@@ -108,7 +108,16 @@ pub export fn GameFrame() void {
     var held:u32=0;
     if(rl.IsKeyDown(rl.KEY_LEFT) or rl.IsKeyDown(rl.KEY_A))held|=1;
     if(rl.IsKeyDown(rl.KEY_RIGHT) or rl.IsKeyDown(rl.KEY_D))held|=2;
-    if(rl.IsKeyPressed(rl.KEY_SPACE))pending_edges|=8|tricks.direction_captured|(held<<10);
+    if(rl.IsKeyPressed(rl.KEY_SPACE)){
+        // A quick arrow/Space chord can be released between rendered frames.
+        // Raylib's pressed edges retain those taps even when IsKeyDown is false.
+        var direction=held;
+        if(direction==0){
+            if(rl.IsKeyPressed(rl.KEY_LEFT) or rl.IsKeyPressed(rl.KEY_A))direction|=1;
+            if(rl.IsKeyPressed(rl.KEY_RIGHT) or rl.IsKeyPressed(rl.KEY_D))direction|=2;
+        }
+        pending_edges=(pending_edges & ~@as(u32, 3<<10))|8|tricks.direction_captured|(direction<<10);
+    }
     if(rl.IsKeyPressed(rl.KEY_R))pending_edges|=4;
     if(rl.IsKeyPressed(rl.KEY_P))pending_edges|=16;
     if(rl.IsKeyPressed(rl.KEY_F3))_=toggle_debug();
@@ -250,6 +259,11 @@ pub export fn render() void {
     world_end();
     rect(0, game.play_bottom, game.width, game.height - game.play_bottom, 0x0564ac);
     hud(state.score, state.progress.number, state.progress.target(), @intFromBool(state.crashed), @intFromBool(state.paused), @intFromBool(state.progress.banner_time > 0));
+    if (state.debug_draw and !state.crashed and !state.paused) {
+        const green: rl.Color = .{.r=0,.g=130,.b=35,.a=255};
+        const hint: [*:0]const u8 = if (state.air > 0) "AIRBORNE" else if (state.armed_index != null) "ARMED - awaiting contact" else if (state.launchCandidate() != null) "SPACE WINDOW OPEN" else "WAIT - approach boulder or ramp";
+        rl.DrawText(hint, 8, 64, 18, green);
+    }
     if (state.message_time > 0 and !state.crashed and !state.paused) {
         const result = state.last_result;
         trick_text(result.spins, result.flips, result.grabs, result.jumps, state.last_multiplier, state.last_points);

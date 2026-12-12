@@ -111,7 +111,7 @@ pub const Contact = struct {
     remaining_air: f32 = 0,
 };
 // Provisional obstacle-relative Space window, in seconds rather than world units.
-pub const trick_launch_window: f32 = 0.20;
+pub const trick_launch_window: f32 = 0.45;
 pub const Game = struct {
     contact: Contact = .{},
     armed_index: ?usize = null,
@@ -176,14 +176,7 @@ pub const Game = struct {
             self.jump_buffer_keys = 0;
             // Space only launches a trick if the rider is aligned with a
             // nearby blue boulder or ramp. Choose the nearest eligible object.
-            var nearest: ?usize = null;
-            for (self.activeObjects(), 0..) |o, i| {
-                if (!o.enabled or (o.kind != .ice and o.kind != .ramp)) continue;
-                if (o.z <= 0 or o.z > self.settings.downhill_speed * trick_launch_window) continue;
-                if (@abs(o.x - self.x) >= hitRadius(o.kind)) continue;
-                if (nearest == null or o.z < self.objects[nearest.?].z) nearest = i;
-            }
-            if (nearest) |i| {
+            if (self.launchCandidate()) |i| {
                 // Capture the trick at the Space edge; leave the rider on the
                 // slope until this exact object's center/lip reaches contact.
                 self.armed_index = i;
@@ -343,6 +336,27 @@ pub const Game = struct {
                 self.objects[index + 1] = pair[1];
             }
         }
+    }
+
+    // Space may be pressed while lining up a nearby obstacle. Prefer an
+    // already aligned target; otherwise allow one reachable by steering.
+    // Actual collision at contact is still mandatory, so this cannot launch
+    // a trick on clear snow or make the player jump sideways to an obstacle.
+    pub fn launchCandidate(self: *const Game) ?usize {
+        var aligned: ?usize = null;
+        var reachable: ?usize = null;
+        for (self.activeObjects(), 0..) |o, i| {
+            if (!o.enabled or (o.kind != .ice and o.kind != .ramp)) continue;
+            if (o.z <= 0 or o.z > self.settings.downhill_speed * trick_launch_window) continue;
+            const delta = @abs(o.x - self.x);
+            const radius = hitRadius(o.kind);
+            if (delta < radius) {
+                if (aligned == null or o.z < self.objects[aligned.?].z) aligned = i;
+            } else if (delta < radius + self.settings.steering_speed * o.z / self.settings.downhill_speed) {
+                if (reachable == null or o.z < self.objects[reachable.?].z) reachable = i;
+            }
+        }
+        return aligned orelse reachable;
     }
 
     fn advanceLaunch(self: *Game, remainder: f32) void {
@@ -736,7 +750,7 @@ test "boulder clearance is continuous throughout the allowed launch window at 12
     const dt: f32 = 1.0 / 120.0;
     // Cover the entire launch, rise, apex and descent, including the old
     // gap after the 75 ms grace period and before physical clearance.
-    for (0..24) |frames| {
+    for (0..54) |frames| {
         var g: Game = .{};
         for (&g.objects) |*o| o.x = 5;
         const lead = (@as(f32, @floatFromInt(frames)) + 0.5) * dt;
@@ -845,7 +859,7 @@ test "empty snow and misaligned obstacles cannot launch or score tricks" {
 test "too early Space is ignored even on a centered ramp" {
     var g: Game = .{};
     for (&g.objects) |*o| o.enabled = false;
-    g.objects[0] = .{ .kind = .ramp, .x = 0, .z = 5 };
+    g.objects[0] = .{ .kind = .ramp, .x = 0, .z = 10 };
     g.update(1.0 / 120.0, jump);
     try std.testing.expect(g.air == 0 and g.events & 1 == 0);
     for (0..180) |_| g.update(1.0 / 120.0, 0);
@@ -886,4 +900,23 @@ test "steering away after arming cancels trick at contact" {
     g.x = 1;
     for (0..30) |_| g.update(1.0 / 120.0, 0);
     try std.testing.expect(g.armed_index == null and g.air == 0 and !g.crashed and g.last_points == 0);
+}
+
+test "early Space while steering into obstacle arms and launches only at contact" {
+    const dt: f32 = 1.0 / 120.0;
+    for ([_]Kind{ .ice, .ramp }) |kind| {
+        var g: Game = .{};
+        for (&g.objects) |*o| o.enabled = false;
+        g.objects[0] = .{ .kind = kind, .x = 0.6, .z = 5.4 };
+        g.update(dt, jump | right);
+        try std.testing.expect(g.armed_index == 0 and g.air == 0);
+        for (0..22) |_| g.update(dt, right);
+        for (0..12) |_| g.update(dt, 0);
+        try std.testing.expect(g.air == 0);
+        for (0..6) |_| g.update(dt, 0);
+        try std.testing.expect(g.air > 0 and !g.crashed);
+        try std.testing.expectEqual(@as(?tricks.Trick, .spin), g.sequence.active);
+        for (0..150) |_| g.update(dt, 0);
+        try std.testing.expectEqual(@as(u32, 1000), g.last_points);
+    }
 }

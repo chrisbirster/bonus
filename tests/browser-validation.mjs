@@ -51,10 +51,40 @@ try {
   await cdp("Input.dispatchKeyEvent",{type:"keyDown",key:"ArrowRight",code:"ArrowRight",windowsVirtualKeyCode:39});
   await until('document.querySelector("#game").getContext("2d").getImageData(120,110,1,1).data[1]===228');
   await cdp("Input.dispatchKeyEvent",{type:"keyUp",key:"ArrowRight",code:"ArrowRight",windowsVirtualKeyCode:39});
+  const genericProbe=await cdp("Page.addScriptToEvaluateOnNewDocument",{source:`
+    const instantiate=WebAssembly.instantiate.bind(WebAssembly);
+    WebAssembly.instantiate=async (...args)=>{
+      const result=await instantiate(...args);
+      if(result.instance?.exports.validation_setup)window.__genericGame=result.instance.exports;
+      return result;
+    };
+  `});
   await cdp("Page.navigate",{url:url+"/raylib-runner.html"});
   await until('document.querySelector("#status")?.textContent==="Running"');
   await until('document.querySelector("#game").getContext("2d").getImageData(0,0,1,1).data[2]===160');
   assert.equal(await evaluate('document.querySelector("#game").width'),800);
+  // Drive the genuine generic runner via its Raylib keyboard API, not the
+  // specialized Bonus host or replay input bitmask.
+  for(const [setup,arrow,points] of [[2,null,1500],[2,"ArrowLeft",1000],[2,"ArrowRight",1000],[3,null,1500],[3,"ArrowRight",1000]]){
+    await evaluate(`(()=>{
+      const g=window.__genericGame;g.validation_setup(${setup});
+      for(let i=0;i<24;i++)g.update(1/120,0);
+      const key=(type,code)=>window.dispatchEvent(new KeyboardEvent(type,{code,bubbles:true,cancelable:true}));
+      const arrow=${JSON.stringify(arrow)};
+      if(arrow)key("keydown",arrow);
+      key("keydown","Space");key("keyup","Space");
+      if(arrow)key("keyup",arrow);
+      return true;
+    })()`);
+    await until('window.__genericGame.validation_read(27)===1');
+    await until(`window.__genericGame.validation_read(10)===${points}`);
+    assert.equal(await evaluate('window.__genericGame.is_finished()'),0);
+  }
+  await evaluate(`(()=>{const g=window.__genericGame;g.validation_setup(1);window.dispatchEvent(new KeyboardEvent("keydown",{key:" ",bubbles:true,cancelable:true}));window.dispatchEvent(new KeyboardEvent("keyup",{key:" ",bubbles:true,cancelable:true}));return true;})()`);
+  await sleep(300);
+  assert.equal(await evaluate('window.__genericGame.validation_read(3)'),0);
+  assert.equal(await evaluate('window.__genericGame.validation_read(10)'),0);
+  await cdp("Page.removeScriptToEvaluateOnNewDocument",{identifier:genericProbe.identifier});
   await cdp("Page.navigate",{url:url+"/validation.html"});
   await until('document.documentElement.dataset.validationReady==="true"');
   assert.equal(await evaluate('document.querySelector("#scenario").options.length'),19);

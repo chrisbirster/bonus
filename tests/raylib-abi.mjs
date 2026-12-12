@@ -16,3 +16,6 @@ game.CloseGame();
 const bonus=await WebAssembly.compile(await readFile(new URL("../web/game.wasm",import.meta.url)));
 for(const i of WebAssembly.Module.imports(bonus))assert.ok(i.module==="env"&&typeof runtime.env[i.name]==="function","non-Raylib import "+i.name);
 console.log("Raylib ABI verified with independent Zig WASM demo and Bonus import contract");
+
+// Raylib key edges survive a short tap before the next frame; repeat does not create new edges.
+runtime.setKey(32,true);runtime.setKey(32,false);assert.equal(runtime.env.IsKeyDown(32),0);assert.equal(runtime.env.IsKeyPressed(32),1);
