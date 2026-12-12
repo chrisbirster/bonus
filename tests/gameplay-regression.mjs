@@ -4,7 +4,7 @@ import {createReplay,summarize,HZ} from "../web/replay.js";
 import {compareReference} from "../web/measurements.js";
 const evidence=JSON.parse(await readFile(new URL("../web/reference-measurements.json",import.meta.url),"utf8"));
 const fixture=JSON.parse(await readFile(new URL("../web/reference-gameplay.json",import.meta.url),"utf8"));
-const module=await WebAssembly.compile(await readFile(new URL("../web/game.wasm",import.meta.url)));
+const module=await WebAssembly.compile(await readFile(new URL("../zig-out/web/game.wasm",import.meta.url)));
 const env=Object.fromEntries(WebAssembly.Module.imports(module).map(i=>[i.name,(...args)=>assert.ok(args.every(Number.isFinite))]));
 const game=(await WebAssembly.instantiate(module,{env})).exports;
 const replay=createReplay(game), reports={};

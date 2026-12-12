@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Zig Raylib demo</title>
+<h1>Zig + Raylib web API demo</h1>
+<p>Use the arrow keys to move the square.</p>
+<canvas id="game" width="400" height="240" style="border:1px solid #333"></canvas>
+<p id="status"></p>
+<script type="module">
+  import {runRaylib} from "./raylib.js";
+  const status = document.getElementById("status");
+  try {
+    await runRaylib(document.getElementById("game"), {wasmUrl: "./raylib-demo.wasm"});
+    status.textContent = "Running";
+  } catch (error) {
+    status.textContent = String(error);
+    throw error;
+  }
+</script>
+</html>

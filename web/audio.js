@@ -4,7 +4,7 @@ export function createAudio() {
   const buffers = new Map();
   async function load(name) {
     try {
-      const res = await fetch("./assets/" + name + ".wav");
+      const res = await fetch("./assets/audio/" + name + ".wav");
       if (res.ok) buffers.set(name, await context.decodeAudioData(await res.arrayBuffer()));
     } catch { /* Silent playback if a sample is unavailable. */ }
   }

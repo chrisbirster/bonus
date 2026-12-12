@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {runTiming,sweepTiming,classify} from "../web/timing.js";
-const module=await WebAssembly.compile(await readFile(new URL("../web/game.wasm",import.meta.url)));
+import {runTiming,sweepTiming,classify} from "../zig-out/web/timing.js";
+const module=await WebAssembly.compile(await readFile(new URL("../zig-out/web/game.wasm",import.meta.url)));
 const env=Object.fromEntries(WebAssembly.Module.imports(module).map(i=>[i.name,()=>{}]));
 const game=(await WebAssembly.instantiate(module,{env})).exports;
 const base={kind:0,offset:0,speed:18,duration:.7,scale:1.75,direction:0};

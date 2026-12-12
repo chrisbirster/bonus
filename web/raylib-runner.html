@@ -3,7 +3,7 @@ import {runRaylib} from "./raylib.js";
 try {
   await runRaylib(document.getElementById("game"),{
     wasmUrl:"./game.wasm",
-    textures:[{path:"web/assets/spritesheet.png",url:"./assets/spritesheet.png"}]
+    textures:[{path:"assets/spritesheet.png",url:"./assets/spritesheet.png"}]
   });
   document.getElementById("status").textContent="Running";
 }catch(error){document.getElementById("status").textContent=String(error);throw error;}

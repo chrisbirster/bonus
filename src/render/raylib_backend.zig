@@ -1,6 +1,6 @@
 const std = @import("std");
 const atlas = @import("atlas.zig");
-pub const rl = @import("../raylib.zig");
+pub const rl = @import("raylib");
 
 var texture: rl.Texture2D = .{.id=0,.width=1024,.height=898,.mipmaps=1,.format=7};
 var bank: f32 = 0;
@@ -28,7 +28,7 @@ fn transform(x: f32,y: f32) rl.Vector2 {
 }
 fn degrees(angle: f32) f32 { return angle * (180.0 / std.math.pi); }
 pub fn load() bool {
-    texture = rl.LoadTexture("web/assets/spritesheet.png");
+    texture = rl.LoadTexture("assets/spritesheet.png");
     if (texture.id == 0) return false;
     rl.SetTextureFilter(texture, rl.TEXTURE_FILTER_POINT);
     return true;
